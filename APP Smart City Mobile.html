@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1D3557" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MESO 5G" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>MESO CONNECT 5G — Ứng dụng Di động Smart City Đà Nẵng</title>
+  <link rel="manifest" href="meso-manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="meso-icon.svg" />
+  <link rel="apple-touch-icon" href="meso-icon.svg" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            mesoBg: '#F4F7F6',
+            mesoTeal: '#2B9E9B',
+            mesoTealDark: '#207A77',
+            mesoCoral: '#EE6C4D',
+            mesoCoralDark: '#D45537',
+            mesoNavy: '#1D3557',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%; height: 100dvh; width: 100%; margin: 0; padding: 0; overflow: hidden;
+      font-family: 'Inter', sans-serif; background: #102136; user-select: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .app-shell { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .mobile-frame {
+      width: 100%; height: 100%; background: #F4F7F6; display: flex; flex-direction: column; position: relative; overflow: hidden;
+    }
+    @media (min-width: 768px) {
+      body.framed .mobile-frame {
+        width: 416px; height: min(850px, calc(100dvh - 58px));
+        border-radius: 2.75rem; border: 10px solid #0f172a;
+        box-shadow: 0 25px 70px rgba(0, 0, 0, 0.6), 0 0 0 2px #2B9E9B;
+      }
+    }
+    .safe-top { padding-top: env(safe-area-inset-top, 0px); }
+    .safe-bottom { height: env(safe-area-inset-bottom, 0px); flex-shrink: 0; }
+
+    @keyframes dashMove { to { stroke-dashoffset: -40; } }
+    .route-animated { stroke-dasharray: 12 8; animation: dashMove 1.1s linear infinite; }
+
+    .label-3d {
+      position: absolute; transform: translate(-50%, -100%); pointer-events: auto;
+      white-space: nowrap; will-change: left, top;
+    }
+    .kiosk-lbl {
+      background: rgba(29, 53, 87, 0.92); color: #fff; border: 1.5px solid #2B9E9B;
+      border-radius: 999px; padding: 2px 7px; font-size: 9px; font-weight: 800;
+      display: flex; align-items: center; gap: 3px; box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+    }
+    .barrier-lbl {
+      background: rgba(255,255,255,0.92); color: #1D3557; border: 1.5px solid #10B981;
+      border-radius: 6px; padding: 1px 5px; font-size: 8px; font-weight: 800; pointer-events: none;
+    }
+    .barrier-lbl.closed { border-color: #EF4444; background: #FEF2F2; color: #B91C1C; }
+    .pin-lbl {
+      width: 22px; height: 22px; border-radius: 999px; border: 1.5px solid #fff;
+      display: flex; align-items: center; justify-content: center; font-size: 11px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    body.high-contrast .mobile-frame { background: #000 !important; color: #fff !important; font-size: 112%; }
+    body.high-contrast .hc-card { background: #141E33 !important; color: #fff !important; border-color: #FFD166 !important; }
+    body.high-contrast .hc-muted { color: #E2E8F0 !important; }
+  </style>
+</head>
+<body class="framed text-mesoNavy">
+  <div class="app-shell">
+    <!-- Desktop Preview Bar (Hidden automatically on real mobile phones) -->
+    <div class="hidden md:flex items-center justify-between w-full max-w-[780px] px-4 py-1.5 text-white text-xs">
+      <div class="flex items-center gap-2">
+        <span class="bg-mesoCoral px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase">Mobile App PWA</span>
+        <span class="text-teal-100 font-semibold">MESO CONNECT 5G • Phiên bản Điện thoại</span>
+      </div>
+      <a href="APP Smart City.html" class="bg-white text-mesoNavy hover:bg-teal-50 px-3 py-1 rounded-lg font-extrabold text-[11px] shadow transition">
+        Mở bản Web / PC
+      </a>
+    </div>
+
+    <!-- ==================== NATIVE MOBILE APP CONTAINER ==================== -->
+    <div class="mobile-frame">
+
+      <!-- 1. LOGIN / REGISTER OVERLAY (Synced with PC via localStorage) -->
+      <div id="mob-auth-overlay" class="fixed md:absolute inset-0 z-[100] bg-gradient-to-b from-[#1D3557] via-[#173B4D] to-[#135D5B] flex flex-col justify-between px-5 py-6 overflow-y-auto safe-top">
+        <div class="text-center mt-3">
+          <div class="w-14 h-14 rounded-2xl bg-white/15 border border-white/25 mx-auto flex items-center justify-center mb-2.5 shadow-xl">
+            <i data-lucide="radio" class="w-7 h-7 text-[#2DD4BF]"></i>
+          </div>
+          <span class="text-[9.5px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-mesoCoral/25 text-orange-200 border border-mesoCoral/40">Đà Nẵng Smart City</span>
+          <h1 class="text-2xl font-black text-white mt-1.5 tracking-tight">MESO CONNECT <span class="text-[#2DD4BF]">5G</span></h1>
+          <p class="text-[11px] text-teal-100 mt-0.5">Bản đồ 3D/2D &amp; Dẫn đường thông minh</p>
+        </div>
+
+        <div class="bg-white rounded-3xl shadow-2xl p-5 my-4 border-t-4 border-mesoCoral">
+          <div class="grid grid-cols-2 bg-mesoBg p-1 rounded-xl border border-slate-200 text-xs font-extrabold mb-3.5">
+            <button type="button" id="m-auth-tab-login" onclick="switchMobAuth('login')" class="py-1.5 rounded-lg bg-mesoNavy text-white shadow-sm">Đăng nhập</button>
+            <button type="button" id="m-auth-tab-reg" onclick="switchMobAuth('register')" class="py-1.5 rounded-lg text-slate-500">Đăng ký</button>
+          </div>
+          <div id="m-auth-err" class="hidden mb-3 p-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[11px] font-bold"></div>
+
+          <form id="m-login-form" onsubmit="handleMobLogin(event)" class="space-y-3">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tài khoản / SĐT</label>
+              <input id="m-login-u" type="text" required placeholder="admin hoặc congdan" class="w-full bg-mesoBg border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-mesoNavy focus:outline-none focus:ring-2 focus:ring-mesoTeal" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Mật khẩu</label>
+              <input id="m-login-p" type="password" required placeholder="Nhập mật khẩu" class="w-full bg-mesoBg border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-mesoNavy focus:outline-none focus:ring-2 focus:ring-mesoTeal" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-mesoTeal active:bg-mesoTealDark text-white font-extrabold text-sm shadow-lg">Đăng nhập ngay</button>
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onclick="quickMobFill('admin','123456')" class="p-2 rounded-xl bg-mesoCoral/10 border border-mesoCoral/30 text-left">
+                <p class="text-[9px] font-extrabold text-mesoCoral uppercase">Admin</p>
+                <p class="text-[10px] font-mono font-bold text-mesoNavy">admin / 123456</p>
+              </button>
+              <button type="button" onclick="quickMobFill('congdan','123456')" class="p-2 rounded-xl bg-mesoTeal/10 border border-mesoTeal/30 text-left">
+                <p class="text-[9px] font-extrabold text-mesoTeal uppercase">Công dân</p>
+                <p class="text-[10px] font-mono font-bold text-mesoNavy">congdan / 123456</p>
+              </button>
+            </div>
+          </form>
+
+          <form id="m-reg-form" onsubmit="handleMobRegister(event)" class="hidden space-y-2.5">
+            <input id="m-reg-u" type="text" required placeholder="Tên đăng nhập / SĐT" class="w-full bg-mesoBg border border-slate-300 rounded-xl px-3 py-2 text-xs text-mesoNavy" />
+            <input id="m-reg-n" type="text" required placeholder="Họ và Tên đầy đủ" class="w-full bg-mesoBg border border-slate-300 rounded-xl px-3 py-2 text-xs text-mesoNavy" />
+            <input id="m-reg-w" type="text" required placeholder="Quận / Phường cư trú" class="w-full bg-mesoBg border border-slate-300 rounded-xl px-3 py-2 text-xs text-mesoNavy" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="m-reg-p1" type="password" required minlength="4" placeholder="Mật khẩu (>=4)" class="w-full bg-mesoBg border border-slate-300 rounded-xl px-3 py-2 text-xs text-mesoNavy" />
+              <input id="m-reg-p2" type="password" required minlength="4" placeholder="Nhập lại MK" class="w-full bg-mesoBg border border-slate-300 rounded-xl px-3 py-2 text-xs text-mesoNavy" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-mesoCoral active:bg-mesoCoralDark text-white font-extrabold text-xs shadow-md">Tạo tài khoản Công dân</button>
+          </form>
+        </div>
+
+        <p class="text-center text-[10px] text-teal-100/80 pb-2">UEH - ISCM • Đà Nẵng 15-Minute Smart City</p>
+      </div>
+
+      <!-- 2. TOP HEADER BAR -->
+      <header class="bg-mesoNavy text-white flex-shrink-0 z-30 shadow-md safe-top border-b-2 border-mesoCoral">
+        <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-mesoTeal flex items-center justify-center shrink-0 shadow">
+              <i data-lucide="radio" class="w-4 h-4 text-white"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h1 class="text-xs font-extrabold tracking-tight leading-none whitespace-nowrap">MESO CONNECT 5G</h1>
+                <span id="m-hdr-role" class="text-[8px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-mesoTeal text-white leading-none">CÔNG DÂN</span>
+              </div>
+              <p class="text-[9.5px] text-teal-200 mt-0.5 truncate">Đà Nẵng 3D Living Lab • Wi-Fi 5G 1.2 Gbps</p>
+            </div>
+          </div>
+          <button onclick="switchMobTab('account')" class="bg-white/15 border border-white/25 rounded-xl px-2 py-1 text-[10px] font-extrabold text-white max-w-[92px] truncate shrink-0" id="m-hdr-user">
+            Người dùng
+          </button>
+        </div>
+      </header>
+
+      <!-- 3. MAIN TAB VIEWS -->
+      <main class="flex-1 relative overflow-hidden flex flex-col">
+
+        <!-- TAB 1: BẢN ĐỒ 3D / 2D TƯƠNG TÁC -->
+        <section id="m-tab-map" class="w-full h-full relative flex flex-col overflow-hidden">
+          <!-- Floating Top Controls on Map -->
+          <div class="absolute top-2.5 left-2.5 right-2.5 z-20 flex flex-col gap-1.5 pointer-events-none">
+            <div class="flex items-center justify-between gap-1.5 pointer-events-auto">
+              <div class="flex bg-white/95 backdrop-blur rounded-xl p-0.5 border border-slate-200 shadow text-[10px] font-extrabold">
+                <button onclick="setMobMapMode('3d')" id="m-mode-3d" class="px-2.5 py-1 rounded-lg bg-mesoTeal text-white">3D SKP</button>
+                <button onclick="setMobMapMode('2d')" id="m-mode-2d" class="px-2.5 py-1 rounded-lg text-slate-600">2D Mặt bằng</button>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="toggleMobNight()" id="m-btn-night" class="bg-white/95 text-amber-700 border border-amber-200 px-2 py-1 rounded-xl text-[10px] font-extrabold shadow">Đêm IoT</button>
+                <button onclick="toggleMobLayerSheet()" class="bg-mesoNavy text-white px-2.5 py-1 rounded-xl text-[10px] font-extrabold shadow flex items-center gap-1">
+                  <i data-lucide="layers" class="w-3 h-3 text-[#2DD4BF]"></i> Lớp
+                </button>
+              </div>
+            </div>
+            <!-- 3D Camera Quick Chips -->
+            <div id="m-cam-chips" class="flex gap-1 overflow-x-auto no-scrollbar pointer-events-auto">
+              <button onclick="setMobCam('overview')" class="bg-mesoNavy/90 text-white px-2.5 py-1 rounded-full text-[9.5px] font-bold whitespace-nowrap shadow">Toàn cảnh</button>
+              <button onclick="setMobCam('overpass')" class="bg-white/90 text-mesoNavy px-2.5 py-1 rounded-full text-[9.5px] font-bold whitespace-nowrap shadow">Cầu vượt &amp; Đường sắt</button>
+              <button onclick="setMobCam('heatzone')" class="bg-white/90 text-mesoNavy px-2.5 py-1 rounded-full text-[9.5px] font-bold whitespace-nowrap shadow">Đảo nhiệt ĐN</button>
+              <button onclick="setMobCam('park')" class="bg-white/90 text-mesoNavy px-2.5 py-1 rounded-full text-[9.5px] font-bold whitespace-nowrap shadow">Công viên TT</button>
+            </div>
+          </div>
+
+          <!-- Pin Mode Active Banner -->
+          <div id="m-pin-banner" class="hidden absolute top-20 left-3 right-3 z-30 bg-mesoCoral text-white px-3 py-2 rounded-2xl shadow-xl flex items-center justify-between text-[11px] font-bold">
+            <span>Chạm lên bản đồ để ghim sự cố</span>
+            <button onclick="toggleMobPinMode(false)" class="bg-white/25 px-2 py-0.5 rounded-lg text-[10px]">Hủy</button>
+          </div>
+
+          <!-- 3D Canvas Viewport -->
+          <div id="m-3d-wrap" class="w-full h-full relative bg-[#DCEEF4]">
+            <div id="m-canvas-3d" class="w-full h-full absolute inset-0"></div>
+            <div id="m-labels-3d" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+          </div>
+
+          <!-- 2D SVG Viewport -->
+          <div id="m-2d-wrap" class="hidden w-full h-full relative bg-[#EAEFED] overflow-hidden">
+            <svg id="m-svg" viewBox="0 0 1000 1000" class="w-full h-full">
+              <defs>
+                <radialGradient id="mHeatHigh" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#EE6C4D" stop-opacity="0.58"/><stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/></radialGradient>
+                <radialGradient id="mCov5G" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#2B9E9B" stop-opacity="0.22"/><stop offset="100%" stop-color="#2B9E9B" stop-opacity="0.02"/></radialGradient>
+              </defs>
+              <rect width="1000" height="1000" fill="#EDF1F0"/>
+              <polygon points="175,155 585,25 660,25 655,310 685,480 825,820 430,975 315,945 250,650" fill="#FFFFFF"/>
+              <!-- Parks -->
+              <g opacity="0.9">
+                <path d="M 355,640 L 420,630 L 470,790 L 520,895 L 430,968 L 320,940 L 310,855 L 365,830 Z" fill="#4E8354"/>
+                <polygon points="182,175 248,162 260,222 195,235" fill="#528A58"/>
+                <path d="M 275,485 L 355,470 L 385,545 L 320,565 L 270,530 Z" fill="#56905C"/>
+                <polygon points="480,175 545,162 552,198 487,210" fill="#528A58"/>
+                <path d="M 575,215 L 635,215 L 638,265 L 595,285 L 570,350 L 545,420 L 535,415 L 560,330 L 575,265 Z" fill="#4E8354"/>
+                <polygon points="535,500 605,485 620,538 550,555" fill="#56905C"/>
+                <path d="M 605,915 L 820,815 L 828,830 L 612,930 Z" fill="#4E8354"/>
+              </g>
+              <!-- Roads -->
+              <g stroke="#64748B" fill="none" stroke-linecap="round">
+                <path d="M 195,250 L 645,145" stroke-width="5"/><path d="M 215,375 L 645,280" stroke-width="5"/>
+                <path d="M 245,510 L 675,410" stroke-width="5"/><path d="M 260,645 L 705,525" stroke-width="6" stroke="#475569"/>
+                <path d="M 290,775 L 765,655" stroke-width="5"/>
+                <path d="M 255,150 L 375,630" stroke-width="4"/><path d="M 575,35 L 570,330 L 620,540 L 725,860" stroke-width="5" stroke="#475569"/>
+                <g stroke="#94A3B8" stroke-width="2.5">
+                  <path d="M 480,585 L 710,515 M 498,642 L 732,572 M 516,699 L 754,629 M 534,756 L 776,686 M 552,813 L 798,743 M 570,870 L 818,800"/>
+                  <path d="M 525,570 L 625,885 M 580,552 L 680,868 M 635,535 L 735,850 M 690,518 L 790,832"/>
+                </g>
+              </g>
+              <!-- Highway & Railway -->
+              <line x1="312" y1="112" x2="578" y2="940" stroke="#334155" stroke-width="24"/>
+              <line x1="312" y1="112" x2="578" y2="940" stroke="#F8FAFC" stroke-width="2" stroke-dasharray="10 10" opacity="0.7"/>
+              <line x1="326" y1="108" x2="592" y2="936" stroke="#1D3557" stroke-width="7"/>
+              <line x1="326" y1="108" x2="592" y2="936" stroke="#CBD5E1" stroke-width="3" stroke-dasharray="4 6"/>
+              <rect x="310" y="210" width="76" height="14" rx="4" fill="#2B9E9B" stroke="#FFF" stroke-width="2" transform="rotate(-17 348 217)"/>
+              <rect x="412" y="568" width="78" height="14" rx="4" fill="#2B9E9B" stroke="#FFF" stroke-width="2" transform="rotate(-17 451 575)"/>
+              <g id="m-svg-train" transform="translate(326,108) rotate(72)">
+                <rect x="-22" y="-6" width="44" height="12" rx="4" fill="#EE6C4D" stroke="#FFF" stroke-width="1.5"/>
+              </g>
+              <polygon points="175,155 585,25 660,25 655,310 685,480 825,820 430,975 315,945 250,650" fill="none" stroke="#DC2626" stroke-width="5" stroke-dasharray="16 8"/>
+              <g id="m-svg-5g"></g>
+              <g id="m-svg-heat"><circle cx="645" cy="640" r="145" fill="url(#mHeatHigh)"/><circle cx="680" cy="760" r="110" fill="url(#mHeatHigh)"/></g>
+              <g id="m-svg-route"></g>
+              <g id="m-svg-pins"></g>
+              <g id="m-svg-kiosks"></g>
+            </svg>
+          </div>
+
+          <!-- Compact Bottom Route Summary Strip on Map -->
+          <div class="absolute bottom-3 left-2.5 right-2.5 z-20 bg-white/95 hc-card backdrop-blur rounded-2xl p-2.5 border border-slate-200 shadow-xl flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <p class="text-[9px] font-extrabold uppercase text-mesoTeal leading-none">Lộ trình đang hiển thị (Bám tuyến đường)</p>
+              <p id="m-map-route-summary" class="text-[11px] font-extrabold text-mesoNavy hc-muted truncate mt-0.5">K6 → K7 • 7 phút</p>
+            </div>
+            <button onclick="switchMobTab('route')" class="bg-mesoNavy text-white px-3 py-1.5 rounded-xl text-[10px] font-extrabold shrink-0">Đổi lộ trình</button>
+          </div>
+        </section>
+
+        <!-- TAB 2: DẪN ĐƯỜNG THÔNG MINH THEO ĐƯỜNG THỰC -->
+        <section id="m-tab-route" class="hidden w-full h-full overflow-y-auto px-3.5 pt-3 pb-6 space-y-3 no-scrollbar">
+          <div class="bg-white hc-card rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+            <h2 class="text-xs font-extrabold uppercase text-mesoTeal">Tìm lộ trình thông minh (Không xuyên nhà)</h2>
+            <div>
+              <label class="text-[10px] font-bold uppercase text-slate-500 block mb-1">Điểm xuất phát</label>
+              <select id="m-sel-o" class="w-full bg-mesoBg border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-mesoNavy"></select>
+            </div>
+            <div>
+              <label class="text-[10px] font-bold uppercase text-slate-500 block mb-1">Điểm đến</label>
+              <select id="m-sel-d" class="w-full bg-mesoBg border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-mesoNavy"></select>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button onclick="setMobRouteMode('cool')" id="m-rm-cool" class="m-rm-btn p-2 rounded-xl border-2 border-mesoTeal bg-mesoTeal/10 text-[10px] font-extrabold text-mesoNavy">Mát &amp; An toàn</button>
+              <button onclick="setMobRouteMode('multimodal')" id="m-rm-multimodal" class="m-rm-btn p-2 rounded-xl border border-slate-200 text-[10px] font-bold text-slate-600">Bộ + Danabus</button>
+              <button onclick="setMobRouteMode('wheelchair')" id="m-rm-wheelchair" class="m-rm-btn p-2 rounded-xl border border-slate-200 text-[10px] font-bold text-slate-600">Xe lăn / NCT</button>
+            </div>
+            <button onclick="calcMobRoute(true)" class="w-full py-2.5 rounded-xl bg-mesoTeal text-white font-extrabold text-xs shadow-md">Tìm lộ trình &amp; Xem bản đồ</button>
+          </div>
+
+          <div id="m-route-card" class="bg-white hc-card rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <div>
+                <span id="m-res-time" class="text-lg font-black text-mesoNavy hc-muted">7 phút</span>
+                <span id="m-res-dist" class="text-xs font-semibold text-slate-500 ml-1">(520 m)</span>
+              </div>
+              <span id="m-res-save" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">-28% thời gian</span>
+            </div>
+            <p id="m-res-note" class="text-[11px] font-semibold text-mesoTeal"></p>
+            <ol id="m-res-steps" class="text-xs text-slate-700 hc-muted space-y-1.5 list-decimal list-inside border-t border-slate-100 pt-2"></ol>
+            <button onclick="speakMobRoute()" class="w-full py-2 rounded-xl bg-mesoNavy text-white font-extrabold text-xs mt-1">Đọc chỉ đường bằng Giọng nói AI</button>
+          </div>
+        </section>
+
+        <!-- TAB 3: 7 TRẠM KIOSK 5G & DANABUS -->
+        <section id="m-tab-kiosks" class="hidden w-full h-full overflow-y-auto px-3.5 pt-3 pb-6 space-y-2.5 no-scrollbar">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-extrabold uppercase text-mesoNavy hc-muted">7 Phygital Hubs 5G &amp; Danabus</h2>
+            <span class="text-[10px] font-bold text-mesoTeal bg-mesoTeal/10 px-2 py-0.5 rounded-full">Bán kính &lt;300m</span>
+          </div>
+          <div id="m-kiosks-list" class="space-y-2.5"></div>
+        </section>
+
+        <!-- TAB 4: TÀI KHOẢN, TIẾP CẬN 100% & QUẢN TRỊ ADMIN -->
+        <section id="m-tab-account" class="hidden w-full h-full overflow-y-auto px-3.5 pt-3 pb-6 space-y-3 no-scrollbar">
+          <!-- Profile Card -->
+          <div class="bg-gradient-to-br from-mesoNavy to-mesoTealDark rounded-2xl p-4 text-white shadow-lg border-b-4 border-mesoCoral">
+            <div class="flex items-center justify-between">
+              <div>
+                <span id="m-acc-role-tag" class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-mesoCoral text-white">Công dân</span>
+                <h3 id="m-acc-name" class="text-base font-extrabold mt-1">Nguyễn Minh Anh</h3>
+                <p id="m-acc-user" class="text-[11px] font-mono text-teal-200">@congdan</p>
+              </div>
+              <button onclick="mobLogout()" class="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl text-[11px] font-extrabold">Đăng xuất</button>
+            </div>
+            <p id="m-acc-ward" class="text-[11px] text-teal-100 mt-2 pt-2 border-t border-white/15">Quận Thanh Khê, Đà Nẵng</p>
+          </div>
+
+          <!-- Universal Accessibility Card -->
+          <div class="bg-white hc-card rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
+            <h3 class="text-xs font-extrabold uppercase text-mesoNavy hc-muted">Tiếp cận phổ quát 100%</h3>
+            <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+              <button onclick="setMobRouteMode('wheelchair'); calcMobRoute(true);" class="p-2.5 rounded-xl bg-mesoBg border border-slate-200 text-mesoNavy">Chế độ Xe lăn</button>
+              <button onclick="document.body.classList.toggle('high-contrast')" class="p-2.5 rounded-xl bg-mesoBg border border-slate-200 text-mesoCoral">Chữ lớn &amp; Tương phản</button>
+            </div>
+          </div>
+
+          <!-- ADMIN-ONLY MOBILE MANAGEMENT PANEL -->
+          <div id="m-admin-section" class="hidden space-y-3">
+            <div class="bg-mesoCoral/10 border border-mesoCoral/30 rounded-2xl p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-extrabold uppercase text-mesoCoral">Trung tâm Quản trị Admin</h3>
+                <span class="text-[10px] font-bold text-mesoNavy" id="m-adm-pin-count">9 sự cố</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-center">
+                <div class="bg-white rounded-xl p-2 border border-slate-200">
+                  <p class="text-base font-black text-mesoTeal">34.8%</p>
+                  <p class="text-[9.5px] font-bold text-slate-500">Mode Shift</p>
+                </div>
+                <div class="bg-white rounded-xl p-2 border border-slate-200">
+                  <p class="text-base font-black text-mesoNavy">-27.5%</p>
+                  <p class="text-[9.5px] font-bold text-slate-500">Vượt đường sắt</p>
+                </div>
+              </div>
+              <div class="flex gap-1.5 pt-1">
+                <button onclick="mobAdminAllMist(true)" class="flex-1 bg-mesoTeal text-white py-2 rounded-xl text-[10px] font-extrabold">Bật phun sương 7 Kiosk</button>
+                <button onclick="mobAdminAllMist(false)" class="flex-1 bg-slate-200 text-mesoNavy py-2 rounded-xl text-[10px] font-extrabold">Tắt phun sương</button>
+              </div>
+            </div>
+
+            <div class="bg-white hc-card rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
+              <h4 class="text-xs font-extrabold uppercase text-mesoNavy hc-muted">Duyệt sự cố công dân</h4>
+              <div id="m-adm-incidents" class="space-y-2 max-h-52 overflow-y-auto no-scrollbar"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- 4. NATIVE 5-BUTTON BOTTOM NAVIGATION BAR -->
+      <nav class="bg-mesoNavy border-t border-white/15 flex-shrink-0 z-30 shadow-2xl">
+        <div class="h-14 flex justify-around items-center px-1 text-white">
+          <button onclick="switchMobTab('map')" id="m-nav-map" class="m-nav-btn flex flex-col items-center w-16 text-[#2DD4BF]">
+            <i data-lucide="map" class="w-5 h-5"></i>
+            <span class="text-[9.5px] font-extrabold mt-0.5 leading-none">Bản đồ</span>
+          </button>
+          <button onclick="switchMobTab('route')" id="m-nav-route" class="m-nav-btn flex flex-col items-center w-16 text-teal-100">
+            <i data-lucide="navigation" class="w-5 h-5"></i>
+            <span class="text-[9.5px] font-semibold mt-0.5 leading-none">Dẫn đường</span>
+          </button>
+          <button onclick="toggleMobPinMode()" class="w-12 h-12 -mt-5 rounded-full bg-mesoCoral text-white flex items-center justify-center shadow-xl border-4 border-mesoNavy active:scale-95 transition" title="Ghim sự cố">
+            <i data-lucide="map-pin-plus" class="w-5 h-5"></i>
+          </button>
+          <button onclick="switchMobTab('kiosks')" id="m-nav-kiosks" class="m-nav-btn flex flex-col items-center w-16 text-teal-100">
+            <i data-lucide="radio" class="w-5 h-5"></i>
+            <span class="text-[9.5px] font-semibold mt-0.5 leading-none">Kiosk 5G</span>
+          </button>
+          <button onclick="switchMobTab('account')" id="m-nav-account" class="m-nav-btn flex flex-col items-center w-16 text-teal-100">
+            <i data-lucide="user" class="w-5 h-5"></i>
+            <span class="text-[9.5px] font-semibold mt-0.5 leading-none">Tài khoản</span>
+          </button>
+        </div>
+        <div class="safe-bottom"></div>
+      </nav>
+
+      <!-- LAYER TOGGLE BOTTOM SHEET -->
+      <div id="m-layer-sheet" class="hidden fixed md:absolute inset-0 z-50 bg-slate-900/50 flex items-end">
+        <div class="bg-white w-full rounded-t-3xl p-5 space-y-2.5 shadow-2xl">
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="text-sm font-extrabold text-mesoNavy">Lớp dữ liệu Bản đồ 3D/2D</h3>
+            <button onclick="toggleMobLayerSheet(false)" class="text-slate-400 font-bold text-sm">Đóng</button>
+          </div>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-mesoBg text-xs font-bold">
+            <span>Vùng phủ 5G Kiosk (&lt;300m)</span>
+            <input type="checkbox" checked onchange="setMobLayer('5g', this.checked)" class="w-4 h-4 accent-mesoTeal" />
+          </label>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-mesoBg text-xs font-bold">
+            <span>Đảo nhiệt vi khí hậu (Heat Islands)</span>
+            <input type="checkbox" checked onchange="setMobLayer('heat', this.checked)" class="w-4 h-4 accent-mesoCoral" />
+          </label>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-mesoBg text-xs font-bold">
+            <span>Điểm ghim phản ánh công dân</span>
+            <input type="checkbox" checked onchange="setMobLayer('pins', this.checked)" class="w-4 h-4 accent-amber-500" />
+          </label>
+          <div class="safe-bottom"></div>
+        </div>
+      </div>
+
+      <!-- DROP PIN BOTTOM SHEET -->
+      <div id="m-pin-sheet" class="hidden fixed md:absolute inset-0 z-50 bg-slate-900/55 flex items-end">
+        <div class="bg-white w-full rounded-t-3xl p-5 space-y-3 shadow-2xl border-t-4 border-mesoCoral">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-mesoNavy">Ghim phản ánh sự cố đô thị</h3>
+            <button onclick="document.getElementById('m-pin-sheet').classList.add('hidden')" class="text-slate-400 font-bold text-xs">Đóng</button>
+          </div>
+          <p id="m-pin-coord" class="text-[11px] text-slate-500 font-mono">Tọa độ: --</p>
+          <div class="grid grid-cols-2 gap-2 text-[11px] font-bold">
+            <button type="button" onclick="selMobIssue('heat')" id="mi-heat" class="m-iss-btn p-2.5 rounded-xl border-2 border-mesoCoral bg-mesoCoral/10 text-left">☀️ Điểm nóng</button>
+            <button type="button" onclick="selMobIssue('flood')" id="mi-flood" class="m-iss-btn p-2.5 rounded-xl border border-slate-200 text-left">💧 Ngập nước</button>
+            <button type="button" onclick="selMobIssue('dark')" id="mi-dark" class="m-iss-btn p-2.5 rounded-xl border border-slate-200 text-left">💡 Thiếu đèn</button>
+            <button type="button" onclick="selMobIssue('sidewalk')" id="mi-sidewalk" class="m-iss-btn p-2.5 rounded-xl border border-slate-200 text-left">🚧 Vỉa hè hỏng</button>
+          </div>
+          <input id="m-pin-note" type="text" placeholder="Ghi chú thêm (tùy chọn)..." class="w-full bg-mesoBg border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+          <button onclick="submitMobPin()" class="w-full py-3 rounded-xl bg-mesoCoral text-white font-extrabold text-xs shadow-md">Gửi phản ánh &amp; Kích hoạt IoT</button>
+          <div class="safe-bottom"></div>
+        </div>
+      </div>
+
+      <!-- TOAST -->
+      <div id="m-toast" class="hidden fixed md:absolute top-14 left-3 right-3 z-[120] bg-mesoNavy text-white border-l-4 border-mesoTeal px-3.5 py-2.5 rounded-2xl shadow-2xl text-xs font-semibold"></div>
+    </div>
+  </div>
+
+  <script>
+    const SKP_BUILDINGS = [[665,731,12,7,8,2],[661,716,10,11,7,2],[646,722,10,10,11,2],[649,733,12,8,8,2],[537,160,11,12,20,1],[523,165,12,10,15,1],[702,801,10,9,8,2],[705,812,13,10,9,2],[691,817,12,11,9,2],[688,805,12,10,11,2],[688,707,13,12,7,2],[702,703,13,10,10,2],[686,695,8,11,7,2],[528,535,11,10,8,2],[532,548,12,11,11,2],[545,543,13,10,11,2],[541,532,12,11,12,2],[537,519,12,12,8,2],[536,508,9,8,8,0],[509,75,9,6,10,1],[514,85,12,11,9,1],[494,78,9,9,12,1],[524,69,13,9,11,0],[529,82,9,7,7,1],[482,82,10,6,11,1],[586,381,9,9,10,0],[592,392,11,12,9,0],[606,386,13,9,12,0],[602,374,12,7,12,0],[577,385,7,7,10,0],[496,434,12,10,12,0],[492,423,10,11,7,0],[479,427,12,7,10,0],[483,439,13,10,12,0],[511,432,10,9,10,0],[507,418,12,11,8,0],[525,426,12,11,10,0],[521,412,10,9,9,0],[630,214,12,10,9,1],[719,808,13,11,7,2],[599,210,9,11,17,1],[612,205,12,10,11,1],[572,675,9,9,7,2],[573,689,11,10,7,2],[589,683,12,10,7,2],[585,670,11,11,9,2],[595,666,8,10,8,2],[580,659,13,8,8,2],[566,662,8,11,10,2],[600,679,8,10,7,2],[706,771,11,12,10,2],[711,785,11,8,11,2],[693,776,10,9,12,2],[697,788,10,10,11,2],[714,589,13,11,9,2],[712,577,9,9,12,2],[698,580,9,7,11,2],[700,593,13,11,7,2],[707,563,10,11,7,2],[692,569,12,11,12,2],[601,830,11,10,12,2],[589,834,7,11,16,2],[605,843,9,8,17,2],[387,126,13,8,9,0],[382,109,12,6,11,0],[401,121,13,8,7,0],[398,108,10,8,7,0],[802,782,10,9,7,2],[790,787,13,11,8,2],[806,794,10,6,8,2],[519,152,12,11,19,1],[533,146,11,9,13,1],[425,101,10,6,12,1],[428,107,12,6,10,1],[650,44,7,6,7,0],[640,46,12,11,7,0],[659,53,12,10,7,0],[471,401,13,10,9,0],[454,406,7,9,15,3],[461,418,13,10,10,3],[473,414,11,10,14,0],[643,293,7,9,11,0],[629,296,7,9,12,1],[643,307,12,10,7,0],[634,308,7,7,9,1],[653,290,11,11,7,0],[647,321,9,6,9,0],[650,331,10,7,12,0],[636,333,13,6,10,1],[632,324,11,8,11,1],[649,345,7,6,12,0],[656,399,12,10,8,0],[516,400,11,10,11,0],[736,652,9,11,8,2],[733,806,11,9,7,2],[730,792,13,11,12,2],[716,795,12,11,7,2],[723,820,13,9,12,2],[736,816,12,9,11,2],[748,801,12,6,11,2],[753,814,12,8,11,2],[563,401,12,11,9,0],[640,749,12,10,8,2],[634,736,10,9,12,2],[653,745,11,8,9,2],[613,715,11,10,12,2],[618,728,12,9,7,2],[599,720,11,9,12,2],[609,704,10,12,7,2],[595,708,11,11,9,2],[572,220,9,7,21,1],[574,232,7,10,15,1],[559,236,13,11,21,1],[552,221,7,6,20,1],[545,239,8,9,19,1],[590,642,10,9,9,2],[576,646,12,9,10,2],[588,627,11,10,8,2],[571,632,11,10,8,2],[691,514,13,8,11,0],[687,501,13,10,10,0],[612,662,13,12,12,2],[645,664,10,8,12,2],[631,669,9,10,8,2],[616,674,11,10,9,2],[626,658,12,12,10,2],[610,650,10,8,7,2],[595,655,13,8,9,2],[433,176,12,8,21,1],[420,178,10,6,10,0],[618,481,11,11,8,0],[526,480,12,9,8,0],[522,469,12,11,11,0],[634,379,13,10,12,0],[648,375,11,10,11,0],[639,392,12,11,11,0],[630,365,13,9,12,1],[742,732,13,11,10,2],[755,728,11,10,10,2],[739,719,12,11,11,2],[751,716,10,10,12,2],[760,741,11,12,9,2],[745,746,11,9,12,2],[729,736,11,11,11,2],[733,749,11,11,11,2],[365,157,13,10,14,3],[378,154,9,10,17,3],[364,143,8,10,15,3],[376,140,13,12,13,3],[372,128,13,11,16,3],[358,132,10,11,14,3],[389,137,12,10,7,0],[397,161,11,12,7,0],[392,148,10,11,11,0],[382,166,10,10,10,3],[701,649,13,9,7,2],[698,635,12,11,11,2],[683,640,13,11,8,2],[710,632,11,11,8,2],[687,651,13,6,10,2],[706,619,10,7,8,2],[694,623,13,12,8,2],[715,645,12,8,10,2],[702,608,10,10,9,2],[567,371,8,10,9,0],[571,123,12,10,16,1],[567,109,13,11,16,1],[608,496,12,8,8,0],[607,594,13,9,11,2],[604,583,11,7,8,2],[590,585,12,11,8,2],[621,590,12,9,9,2],[617,577,12,12,11,2],[594,599,12,10,7,2],[700,745,12,11,7,2],[697,734,11,8,12,2],[578,148,11,11,17,1],[562,139,11,11,19,1],[565,151,9,10,20,1],[575,134,13,9,15,1],[582,119,7,12,21,1],[441,355,13,10,11,1],[440,345,10,6,14,1],[670,852,12,11,8,2],[649,830,10,11,9,2],[666,632,12,10,8,2],[669,644,13,12,8,2],[679,628,12,11,11,2],[652,637,13,9,9,2],[655,649,13,11,10,2],[642,653,11,11,11,2],[638,641,11,9,11,2],[587,476,13,11,9,0],[714,741,7,10,10,2],[461,168,13,10,13,1],[445,161,11,11,15,1],[449,173,11,10,14,1],[731,695,13,10,9,2],[727,682,12,10,10,2],[713,686,13,10,8,2],[717,699,12,10,10,2],[745,691,13,11,10,2],[741,678,13,11,12,2],[700,690,10,12,12,2],[619,177,11,11,11,1],[604,181,12,11,12,1],[601,168,12,8,18,1],[614,164,11,10,12,1],[596,187,7,6,18,1],[610,193,11,11,20,1],[597,196,7,8,13,1],[622,355,7,10,9,1],[642,350,11,10,12,0],[612,358,13,11,12,1],[617,370,12,8,10,1],[608,346,12,7,17,1],[620,383,11,10,8,0],[623,342,13,6,10,1],[605,333,12,11,15,1],[625,397,12,10,11,0],[610,400,12,10,12,0],[614,414,12,9,10,0],[628,407,12,10,8,0],[442,105,13,6,14,1],[439,97,12,6,12,1],[614,813,10,9,7,2],[608,801,11,10,8,2],[598,804,7,8,12,2],[598,818,12,9,14,2],[618,826,10,8,9,2],[623,796,13,10,11,2],[627,809,11,9,12,2],[664,383,9,10,8,0],[661,467,13,12,12,0],[665,481,13,10,11,0],[647,471,12,10,8,0],[651,484,12,10,8,0],[633,475,13,8,7,0],[637,488,13,10,12,0],[680,477,13,10,11,0],[670,464,7,10,8,0],[731,598,11,9,8,2],[735,612,11,6,9,2],[718,602,13,12,8,2],[739,623,12,11,12,2],[722,614,12,10,9,2],[727,585,8,12,10,2],[727,627,11,11,9,2],[731,639,9,8,9,2],[739,638,7,9,7,2],[723,573,8,10,10,2],[676,711,9,11,8,2],[548,350,13,12,12,1],[534,354,13,10,10,1],[538,366,13,10,12,1],[544,337,12,11,14,1],[618,632,13,11,7,2],[615,620,13,10,12,2],[632,627,13,11,12,2],[601,624,13,11,9,2],[629,615,12,12,7,2],[626,603,12,7,7,2],[612,607,10,9,8,2],[597,612,13,9,8,2],[536,658,10,9,11,2],[525,661,7,8,12,2],[529,670,7,6,16,2],[538,670,11,9,12,2],[463,224,13,11,13,1],[451,228,10,11,16,1],[459,212,10,10,16,1],[447,217,9,10,13,1],[516,499,13,9,12,0],[518,510,10,10,8,0],[536,559,10,9,12,2],[521,553,7,8,10,2],[622,742,12,11,7,2],[626,753,10,9,10,2],[664,880,12,11,11,2],[497,131,13,12,20,1],[611,455,13,11,7,0],[598,459,11,11,12,0],[533,465,7,8,7,0],[473,207,12,10,13,1],[485,203,8,8,12,1],[490,216,7,10,20,1],[477,220,13,10,16,1],[481,231,12,7,20,1],[492,228,7,7,13,1],[551,156,10,11,12,1],[547,143,13,11,20,1],[478,372,12,12,7,0],[481,383,11,10,12,0],[578,396,12,12,10,0],[582,409,13,10,10,0],[408,145,13,10,7,0],[404,134,13,7,12,0],[674,863,12,11,9,2],[440,149,13,10,20,1],[437,136,12,11,19,1],[486,246,11,9,12,1],[495,244,7,7,12,1],[461,253,7,8,13,1],[491,254,7,6,18,1],[507,114,13,10,17,1],[493,118,13,12,17,1],[504,104,10,6,18,1],[490,108,11,7,12,1],[476,112,11,8,13,1],[477,122,9,9,15,1],[518,251,11,6,16,1],[514,238,11,9,21,1],[529,233,11,10,13,1],[532,243,11,9,14,1],[583,617,9,8,11,2],[670,493,11,7,10,0],[655,497,13,7,8,0],[545,87,12,8,12,1],[542,76,12,8,11,1],[557,71,9,9,12,1],[554,60,9,6,7,0],[538,63,12,6,12,0],[636,585,11,10,12,2],[650,581,12,9,7,2],[646,569,12,11,12,2],[630,574,10,10,12,2],[663,577,12,10,12,2],[623,646,11,9,8,2],[546,589,7,6,8,2],[546,599,12,12,11,2],[561,594,13,11,11,2],[558,585,9,6,10,2],[586,822,9,7,14,2],[580,810,13,11,16,2],[671,809,11,11,7,2],[677,821,12,11,11,2],[677,669,11,11,11,2],[673,657,13,12,12,2],[659,662,11,11,11,2],[765,808,10,11,10,2],[761,798,9,8,12,2],[435,234,13,8,12,1],[454,243,7,6,13,1],[466,237,10,6,15,1],[439,247,12,6,12,1],[687,597,8,10,9,2],[688,611,10,11,11,2],[681,586,12,10,8,2],[672,602,12,10,12,2],[676,614,12,10,11,2],[679,572,11,11,11,2],[668,590,13,8,10,2],[676,561,10,9,10,2],[688,556,12,7,8,2],[635,185,9,11,11,1],[635,171,8,10,10,1],[628,203,9,6,9,1],[457,100,7,8,21,1],[471,97,11,6,15,1],[468,88,11,6,12,1],[454,90,7,9,8,1],[464,429,13,9,12,3],[454,434,7,11,15,3],[670,797,11,10,12,2],[655,799,11,8,10,2],[665,782,11,9,7,2],[650,787,10,7,7,2],[760,839,11,8,10,2],[773,833,12,8,12,2],[744,844,11,6,10,2],[749,703,13,12,8,2],[712,839,10,8,7,2],[698,843,12,8,7,2],[702,853,11,7,9,2],[586,768,8,9,14,2],[581,755,8,8,16,2],[596,763,11,11,12,2],[594,752,13,6,7,2],[589,778,7,10,16,2],[653,83,12,11,8,0],[638,88,11,10,12,1],[648,71,11,11,12,0],[635,74,11,10,10,1],[642,100,13,11,7,0],[655,97,9,10,10,0],[645,59,12,9,11,0],[628,105,12,11,7,1],[624,92,8,9,11,1],[632,117,13,11,7,1],[638,124,7,6,8,1],[629,463,13,11,9,0],[625,450,11,10,10,0],[647,872,9,10,8,2],[643,859,11,7,9,2],[632,877,13,10,9,2],[629,864,11,9,11,2],[585,725,13,9,8,2],[582,712,11,10,7,2],[531,452,10,12,8,0],[519,456,13,11,10,0],[567,716,9,10,15,2],[572,729,10,10,14,2],[662,373,9,7,11,0],[671,450,13,8,7,0],[617,893,7,8,14,2],[612,895,7,8,11,2],[620,881,9,6,13,2],[549,557,12,9,10,2],[577,741,10,10,17,2],[587,738,9,9,10,2],[737,760,10,9,7,2],[742,774,10,9,10,2],[754,771,13,11,12,2],[604,787,13,10,7,2],[594,790,7,9,10,2],[599,417,12,10,11,0],[503,405,11,11,7,0],[500,394,10,9,12,0],[485,396,13,10,12,0],[490,410,11,10,8,0],[495,380,11,11,8,0],[453,143,11,10,12,1],[457,157,11,11,12,1],[439,202,8,6,12,1],[514,390,12,9,7,0],[525,383,10,9,7,0],[642,405,12,7,8,0],[653,388,11,6,11,0],[755,673,13,11,9,2],[757,685,10,9,7,2],[768,683,7,7,9,2],[748,648,13,11,11,2],[606,84,12,11,10,1],[610,97,12,10,19,1],[616,67,12,11,9,0],[603,71,9,11,9,1],[600,100,7,9,17,1],[613,54,11,12,7,0],[602,56,7,8,12,0],[619,79,7,8,12,1],[627,51,12,8,10,0],[607,43,10,7,7,0],[630,63,13,11,11,0],[614,109,12,11,7,1],[602,114,8,10,20,1],[615,121,9,9,7,1],[604,123,9,6,17,1],[451,132,12,12,13,1],[447,120,12,10,20,1],[432,123,11,11,19,1],[572,481,13,10,11,0],[574,178,9,9,13,1],[577,191,10,8,17,1],[564,180,7,9,21,1],[567,193,7,8,21,1],[750,757,10,6,11,2],[763,753,11,9,11,2],[768,766,13,11,9,2],[786,775,12,9,12,2],[782,762,10,11,10,2],[676,767,13,10,8,2],[672,754,13,11,11,2],[659,759,11,11,12,2],[660,771,11,11,8,2],[464,376,12,11,8,0],[467,389,13,11,8,0],[668,740,11,9,11,2],[682,739,9,8,9,2],[678,725,12,11,10,2],[585,421,13,11,11,0],[571,426,13,11,11,0],[569,413,11,8,11,0],[679,778,10,10,11,2],[689,762,12,10,11,2],[685,747,9,6,12,2],[630,821,13,8,10,2],[641,804,10,8,10,2],[645,816,10,8,10,2],[509,527,12,11,12,2],[506,516,12,10,10,2],[524,523,11,9,12,2],[432,225,12,6,18,1],[523,371,12,11,8,0],[578,94,12,10,12,1],[574,80,13,11,8,1],[509,473,12,11,10,0],[512,485,12,12,12,0],[505,461,12,7,10,0],[611,758,13,10,9,2],[607,747,13,11,10,2],[720,710,11,8,11,2],[734,707,12,9,12,2],[706,716,13,11,9,2],[725,724,10,11,7,2],[530,646,10,10,16,2],[543,641,8,8,13,2],[549,654,7,10,17,2],[541,627,11,9,11,2],[526,633,13,10,17,2],[368,116,13,7,11,3],[669,698,7,8,9,2],[722,769,11,7,12,2],[726,779,12,6,9,2],[679,876,12,11,7,2],[581,67,7,6,9,0],[570,68,10,9,12,0],[567,54,11,6,9,0],[559,85,12,11,10,1],[525,315,7,8,19,1],[643,612,12,9,11,2],[658,607,13,9,10,2],[640,599,12,10,10,2],[647,623,11,10,9,2],[654,594,13,9,7,2],[661,618,11,10,7,2],[579,451,12,11,11,0],[621,439,12,8,9,0],[607,442,11,9,12,0],[593,447,13,11,10,0],[578,52,7,6,10,0],[603,777,11,7,7,2],[775,790,13,9,12,2],[780,804,12,10,11,2],[512,334,7,11,20,1],[510,324,11,6,15,1],[526,330,12,10,12,1],[516,346,8,11,19,1],[529,343,11,10,17,1],[779,749,12,11,10,2],[774,736,12,12,8,2],[769,723,10,10,11,2],[686,846,11,11,11,2],[690,859,7,6,9,2],[629,563,12,6,10,2],[612,569,8,6,12,2],[790,745,7,9,9,2],[789,735,7,6,12,2],[794,758,8,11,8,2],[652,181,12,10,11,0],[654,194,11,9,8,0],[656,207,7,9,9,0],[499,88,13,10,8,1],[484,93,11,8,7,1],[494,477,13,11,12,0],[647,882,9,6,12,2],[660,868,12,11,10,2],[655,854,10,7,9,2],[558,636,12,9,8,2],[563,649,11,11,12,2],[585,577,9,6,11,2],[577,589,7,9,12,2],[575,581,7,6,11,2],[579,603,12,11,8,2],[315,755,12,8,10,0],[323,778,13,8,8,0],[336,773,12,8,8,0],[328,693,12,11,11,0],[332,707,12,9,10,0],[342,689,12,12,11,0],[338,677,11,11,12,0],[325,680,11,11,10,0],[354,825,11,7,9,0],[259,618,10,11,12,0],[255,605,12,12,12,0],[359,435,9,11,10,3],[348,451,11,8,10,0],[376,444,12,11,17,3],[361,450,10,10,15,3],[373,432,12,10,16,3],[380,457,13,11,13,3],[365,461,10,9,13,3],[354,423,12,11,10,3],[289,720,12,9,9,0],[276,723,12,11,10,0],[285,707,10,7,7,0],[272,711,10,10,9,0],[467,692,13,11,13,3],[463,680,13,10,17,3],[237,500,11,11,10,0],[259,313,12,10,11,0],[240,306,11,11,8,0],[244,319,12,10,12,0],[253,304,7,10,9,0],[262,326,12,10,9,0],[249,331,10,12,10,0],[450,684,11,12,14,3],[461,669,10,6,17,3],[445,671,12,11,12,3],[186,174,9,6,7,0],[200,169,11,7,8,0],[522,868,10,10,13,2],[525,881,11,11,13,2],[476,771,13,7,16,2],[267,244,11,9,10,0],[225,407,13,12,8,0],[282,693,12,10,8,0],[279,681,11,9,9,0],[274,670,7,8,7,0],[288,666,11,9,9,0],[309,837,11,10,8,0],[298,840,7,11,10,0],[295,828,7,11,9,0],[305,824,12,11,12,0],[230,419,8,10,9,0],[534,907,9,11,16,2],[536,919,13,10,11,2],[529,894,13,11,16,2],[519,912,12,9,16,2],[410,558,13,10,14,3],[407,545,12,10,16,3],[286,403,10,11,9,0],[201,317,7,10,8,0],[209,302,10,10,7,0],[199,305,7,11,9,0],[211,315,9,12,10,0],[223,298,12,12,11,0],[205,290,12,11,8,0],[219,285,9,11,7,0],[214,273,10,10,9,0],[233,280,11,10,11,0],[238,294,12,10,12,0],[249,290,9,7,11,0],[242,274,7,6,10,0],[287,154,13,9,15,3],[282,143,10,9,13,3],[274,157,11,10,14,3],[270,146,8,10,15,3],[259,152,7,6,12,0],[277,172,12,10,13,3],[258,162,13,10,10,0],[291,167,12,10,14,3],[226,257,9,8,12,0],[229,265,12,6,9,0],[211,261,12,9,12,0],[241,262,11,7,7,0],[238,254,8,6,7,0],[254,247,11,10,10,0],[258,260,8,9,12,0],[199,264,8,9,12,0],[201,277,11,11,10,0],[227,462,10,11,12,0],[225,450,8,10,12,0],[377,499,11,11,17,3],[390,495,10,12,17,3],[381,511,13,11,14,3],[324,378,12,10,11,0],[320,365,11,11,7,0],[312,382,9,10,11,0],[260,521,13,11,12,0],[245,524,12,9,10,0],[272,515,9,6,9,0],[266,492,12,11,11,0],[290,622,11,11,12,0],[468,748,13,10,14,3],[473,758,10,7,10,3],[303,204,13,9,15,3],[289,209,13,10,16,3],[523,924,12,11,13,2],[261,577,13,9,7,0],[265,589,11,10,12,0],[249,621,7,12,8,0],[251,632,7,7,7,0],[244,608,7,8,10,0],[251,594,12,10,12,0],[312,891,11,10,10,0],[304,410,11,8,12,0],[306,423,11,9,12,0],[311,740,13,11,8,0],[420,541,11,9,10,3],[417,528,13,11,10,3],[404,532,11,10,17,3],[390,440,13,12,11,3],[319,461,12,11,10,0],[315,450,11,10,10,0],[512,943,7,6,12,2],[516,856,12,11,12,2],[513,845,11,10,15,2],[500,848,10,10,14,2],[345,647,13,12,11,0],[296,689,13,11,7,0],[302,699,8,8,12,0],[332,305,11,10,14,3],[320,310,10,10,15,3],[322,322,12,10,10,3],[335,319,7,10,15,3],[309,685,12,11,11,0],[292,677,11,11,11,0],[314,698,11,10,12,0],[321,667,12,10,10,0],[306,672,10,11,8,0],[302,812,12,12,7,0],[297,799,10,11,12,0],[292,816,7,8,8,0],[288,802,7,7,10,0],[312,906,7,10,11,0],[293,580,11,11,9,0],[300,591,7,6,10,0],[313,201,7,11,13,3],[299,607,8,9,11,0],[205,331,7,9,10,0],[216,329,12,9,11,0],[231,324,12,8,9,0],[226,310,10,10,10,0],[219,340,12,10,8,0],[340,373,11,9,12,3],[352,368,10,10,13,3],[431,662,7,11,15,3],[435,647,10,12,10,3],[396,562,12,11,13,3],[303,453,10,12,11,0],[299,441,10,11,7,0],[284,446,10,10,11,0],[294,427,11,11,7,0],[305,464,12,7,10,0],[321,471,9,6,8,0],[238,348,13,11,11,0],[234,336,11,12,9,0],[225,352,11,11,8,0],[300,754,13,6,9,0],[287,761,13,11,10,0],[309,782,12,11,12,0],[277,763,7,7,9,0],[281,779,7,8,10,0],[283,749,13,12,12,0],[295,787,13,12,10,0],[265,685,9,12,9,0],[270,697,8,11,8,0],[281,336,13,9,11,0],[266,339,13,10,9,0],[276,323,11,12,9,0],[270,352,12,10,11,0],[288,347,7,12,7,0],[258,205,10,9,8,0],[270,201,12,11,12,0],[268,188,10,10,9,0],[274,213,13,12,10,0],[262,218,8,10,10,0],[264,175,9,10,7,0],[430,622,11,6,15,3],[433,634,11,10,10,3],[416,627,12,8,12,3],[303,660,13,11,11,0],[289,567,13,12,8,0],[286,555,13,10,8,0],[300,563,7,8,12,0],[333,651,9,11,10,0],[335,664,11,10,8,0],[409,503,13,10,15,3],[413,516,12,11,15,3],[401,519,9,10,10,3],[252,344,12,11,7,0],[262,478,12,11,8,0],[259,466,13,11,10,0],[249,483,11,11,12,0],[252,496,12,7,11,0],[328,391,12,8,7,0],[314,394,12,9,12,0],[491,769,7,7,15,2],[237,555,7,9,9,0],[343,744,10,10,10,0],[339,730,12,9,8,0],[335,719,12,12,8,0],[325,736,13,11,8,0],[330,745,10,6,12,0],[504,818,11,7,12,2],[314,657,9,11,8,0],[327,642,7,6,8,0],[501,804,13,9,14,2],[497,793,10,10,17,2],[311,283,12,10,11,3],[307,272,12,12,16,3],[251,441,12,11,7,0],[279,736,12,11,12,0],[353,465,9,7,11,0],[290,472,8,6,9,0],[305,476,9,6,10,0],[287,456,10,6,9,0],[284,789,7,10,8,0],[348,357,12,9,14,3],[474,717,13,9,16,3],[348,811,11,10,12,0],[345,798,13,10,7,0],[330,803,12,11,9,0],[335,815,12,10,7,0],[342,790,13,6,11,0],[326,790,10,10,12,0],[312,794,11,9,8,0],[314,810,8,9,8,0],[320,821,7,9,9,0],[242,361,13,9,8,0],[320,725,9,9,9,0],[319,710,11,9,12,0],[304,715,13,8,7,0],[308,728,12,11,7,0],[488,824,7,6,11,2],[486,810,11,10,17,2],[253,551,11,10,12,0],[250,538,12,11,11,0],[257,562,11,9,8,0],[235,542,13,11,11,0],[264,534,11,11,12,0],[327,335,12,12,13,3],[341,331,12,11,15,3],[314,338,10,9,11,0],[402,632,13,7,11,0],[211,357,8,11,9,0],[344,635,7,8,10,0],[353,631,10,6,8,0],[335,362,11,8,14,3],[274,460,7,7,10,0],[268,450,9,11,9,0],[299,398,8,11,11,0],[298,194,10,6,13,3],[284,195,12,11,11,3],[484,798,12,12,12,2],[453,652,10,6,13,3],[309,328,7,9,8,0],[261,424,11,10,11,0],[264,437,11,8,8,0],[258,412,11,11,7,0],[244,415,10,11,8,0],[246,429,10,12,8,0],[364,405,11,9,15,3],[350,411,12,12,13,3],[359,394,11,11,15,3],[367,419,9,12,16,3],[346,398,13,11,15,3],[255,355,11,7,7,0],[265,286,11,9,7,0],[311,438,11,7,12,0],[378,402,9,11,10,3],[381,415,9,10,17,3],[384,427,8,6,12,3],[336,467,12,6,9,0],[345,701,11,10,9,0],[350,714,12,10,9,0],[441,659,13,10,17,3],[451,641,11,10,14,3],[448,628,10,9,15,3],[284,295,9,6,7,0],[280,281,12,7,12,0],[255,453,13,9,8,0],[241,457,13,10,7,0],[236,485,9,9,9,0],[306,576,10,10,11,0],[356,382,12,8,11,3],[345,388,9,6,12,3],[253,398,12,11,11,0],[266,395,11,11,8,0],[271,408,9,10,7,0],[263,382,12,11,8,0],[250,386,13,12,8,0],[495,780,10,6,16,2],[379,595,7,7,10,0],[361,601,12,9,11,0],[356,782,10,11,10,0],[358,794,13,10,9,0],[208,343,9,10,11,0],[271,255,11,10,10,0],[327,846,9,11,11,0],[314,849,12,9,11,0],[334,456,11,10,8,0],[331,447,7,6,12,0],[288,263,10,7,9,0],[295,276,9,9,12,0],[289,415,11,10,12,0],[322,268,12,11,16,3],[325,278,11,8,15,3],[330,296,11,6,16,3],[296,386,7,12,12,0],[292,375,7,8,9,0],[297,744,13,12,12,0],[235,432,10,11,10,0],[222,436,7,11,10,0],[336,415,10,8,12,0],[332,402,13,9,11,0],[424,554,12,9,12,3],[286,609,11,11,8,0],[479,788,9,7,11,2],[471,702,11,6,17,3],[453,698,12,8,14,3],[456,707,12,6,10,3],[219,423,7,7,11,0],[212,166,7,6,10,0],[389,537,12,11,13,3],[318,407,12,11,8,0],[321,418,12,10,12,0],[393,453,12,11,16,3],[398,463,9,9,12,3],[239,403,13,10,7,0],[235,390,11,10,8,0],[222,394,12,11,11,0],[229,160,9,6,7,0],[239,158,9,6,12,0],[319,253,10,7,14,3],[302,255,13,6,11,3],[300,250,13,6,17,3],[341,427,10,9,12,0],[279,654,7,8,10,0],[273,656,7,8,11,0],[246,581,11,11,11,0],[240,570,7,8,11,0],[310,192,7,6,14,3],[391,549,9,10,11,3],[444,618,10,9,11,3],[496,836,11,10,16,2],[217,410,7,8,10,0],[298,289,10,6,11,0],[216,384,10,9,10,0],[213,398,7,8,7,0],[346,605,11,11,8,0],[343,594,9,7,7,0],[275,474,11,6,10,0],[374,390,11,8,10,3],[368,378,7,6,10,3],[282,238,11,6,7,0],[351,769,13,12,12,0],[262,631,11,6,9,0],[316,301,11,6,15,3],[302,854,7,11,12,0],[306,866,9,11,7,0],[358,739,12,11,9,0],[244,469,11,8,10,0],[363,806,12,11,7,0],[413,570,10,10,12,3],[270,601,11,11,10,0],[317,600,9,10,10,0],[267,545,13,8,7,0],[272,559,13,9,8,0],[293,330,10,9,7,0],[290,318,10,10,8,0],[298,343,7,8,10,0],[385,523,12,10,14,3],[279,583,11,9,8,0],[276,566,7,6,11,0],[349,659,12,11,9,0],[282,542,10,9,8,0],[282,597,9,6,11,0],[263,673,8,9,12,0],[334,608,11,6,8,0],[325,599,7,9,12,0],[320,613,10,11,8,0],[230,475,13,12,9,0],[273,421,7,8,8,0],[293,732,13,11,8,0],[405,492,12,8,12,3],[404,586,13,9,14,3],[390,590,12,9,7,0],[285,252,11,9,11,0],[417,583,11,9,13,3],[324,832,8,8,10,0],[274,614,12,10,9,0],[238,445,10,10,8,0],[354,671,11,11,8,0],[356,685,12,11,10,0],[486,754,7,7,12,2],[484,742,9,11,12,2],[313,240,11,7,16,3],[462,722,11,10,17,3],[393,508,10,11,17,3],[310,919,7,8,7,0],[278,435,7,6,11,0],[278,181,10,6,17,3],[275,622,9,6,12,0],[400,574,11,7,10,3],[350,313,9,6,12,3],[355,727,11,8,11,0],[564,97,13,12,21,1],[580,107,10,10,18,1],[387,579,7,8,9,0],[772,777,12,10,11,2],[541,381,11,10,12,0],[531,397,10,12,7,0],[708,728,9,10,8,2],[691,720,11,12,8,2],[623,493,12,11,12,0],[386,179,10,11,17,3],[389,188,8,6,11,3],[404,185,11,6,11,0],[402,174,12,11,12,0],[373,184,13,10,14,3],[636,792,11,11,9,2],[660,811,9,7,9,2],[799,770,7,7,9,2],[544,131,11,12,14,1],[529,135,13,11,16,1],[583,463,11,10,8,0],[568,468,11,10,8,0],[565,455,13,11,8,0],[555,474,11,8,7,0],[553,459,7,9,9,0],[556,680,13,8,11,2],[552,666,10,12,15,2],[542,682,11,11,12,2],[560,691,13,8,13,2],[541,325,12,11,17,1],[488,506,11,12,11,3],[491,519,9,9,15,2],[430,166,12,8,10,1],[575,794,13,6,12,2],[544,490,11,10,10,0],[559,485,11,11,8,0],[473,165,7,10,20,1],[468,153,7,11,17,1],[658,454,13,7,12,0],[643,460,13,10,9,0],[668,438,13,10,7,0],[653,442,11,11,12,0],[640,446,12,10,9,0],[651,431,8,6,9,0],[639,436,8,6,12,0],[615,467,12,11,9,0],[454,393,12,11,10,3],[465,141,7,11,17,1],[468,441,8,7,12,3],[422,139,11,10,7,1],[419,127,11,11,10,0],[416,117,12,7,11,0],[505,363,12,11,12,1],[508,375,11,10,10,0],[520,359,13,12,10,1],[501,351,8,9,10,1],[502,502,13,11,17,0],[639,696,13,10,11,2],[663,566,7,7,12,2],[719,657,12,10,7,2],[706,661,12,10,8,2],[624,852,11,9,8,2],[610,855,10,11,10,2],[615,868,10,11,14,2],[637,849,7,9,8,2],[619,838,11,8,7,2],[635,833,10,9,10,2],[463,473,7,10,13,3],[469,483,7,9,15,3],[600,468,13,6,8,0],[520,109,12,10,21,1],[527,122,10,11,19,1],[539,422,13,11,12,0],[551,417,9,10,11,0],[603,732,12,10,10,2],[455,352,11,9,7,1],[445,367,11,7,14,1],[533,603,11,12,10,2],[566,623,7,8,9,2],[553,624,11,11,8,2],[652,843,12,10,12,2],[542,229,8,9,16,1],[555,734,9,10,12,2],[446,409,7,11,10,3],[442,397,7,9,14,3],[629,710,10,9,11,2],[638,709,7,8,10,2],[625,700,8,8,8,2],[632,726,13,9,9,2],[369,175,9,6,10,3],[494,158,7,6,21,1],[486,148,10,7,15,1],[500,144,12,11,15,1],[505,156,10,11,16,1],[481,519,7,6,17,2],[479,510,7,8,16,3],[655,235,8,11,10,0],[655,250,7,8,7,0],[799,816,10,6,9,2],[783,817,11,11,8,2],[790,829,8,11,11,2],[704,758,13,11,8,2],[647,168,13,11,12,0],[644,155,12,10,8,0],[630,159,13,11,10,1],[654,141,13,7,11,0],[599,858,7,10,12,2],[416,170,13,12,10,0],[766,712,8,10,9,2],[543,695,7,9,11,2],[551,721,8,10,12,2],[511,127,12,12,17,1],[483,136,12,11,15,1],[692,665,11,10,8,2],[515,139,12,11,17,1],[683,793,12,10,7,2],[551,612,13,11,8,2],[536,615,12,9,13,2],[716,755,10,10,9,2],[633,778,10,9,8,2],[630,768,11,6,12,2],[649,775,8,7,11,2],[645,763,9,9,10,2],[616,774,10,7,11,2],[619,783,13,9,10,2],[540,117,11,9,13,1],[535,105,13,10,12,1],[601,872,11,10,15,2],[461,126,7,6,21,1],[694,831,12,10,7,2],[681,834,12,12,8,2],[708,826,9,9,9,2],[731,846,9,11,9,2],[596,404,12,9,12,0],[558,387,11,9,10,0],[522,619,12,9,12,2],[518,606,13,8,16,2],[659,357,11,10,8,0],[763,698,13,11,7,2],[634,889,10,6,9,2],[526,493,7,7,12,0],[479,481,12,10,11,3],[476,469,11,9,12,3],[758,782,12,8,7,2],[746,787,8,9,8,2],[599,145,7,6,15,1],[609,139,9,10,19,1],[502,558,8,11,16,2],[500,545,11,10,13,2],[643,210,8,11,10,0],[577,202,7,7,20,1],[569,204,7,6,16,1],[498,489,13,10,10,0],[482,495,10,12,17,3],[475,496,7,10,10,3],[496,533,13,10,15,2],[510,539,7,7,17,2],[605,636,13,11,7,2],[426,152,12,8,11,1],[565,606,13,9,12,2],[450,422,7,6,16,3],[659,509,12,10,11,0],[650,511,7,10,11,0],[661,518,12,6,11,2],[703,552,8,7,11,2],[529,592,10,10,13,2],[519,594,7,9,15,2],[457,444,7,6,16,3],[490,464,12,10,14,0],[412,104,12,6,11,0],[428,205,10,6,9,1],[684,491,12,6,7,0],[491,368,10,11,9,1],[498,338,11,8,17,1],[495,327,11,6,12,1],[447,381,8,11,12,3],[439,384,7,11,13,3],[468,336,8,6,14,1],[470,346,12,11,15,1],[743,828,8,10,10,2],[755,825,8,6,11,2],[484,534,7,9,17,2],[488,549,7,9,12,2],[480,332,11,6,12,1],[484,342,10,6,13,1],[529,289,7,6,15,1],[492,560,7,11,11,2],[457,363,8,6,16,1],[550,102,8,9,21,1],[554,115,8,7,14,1],[794,799,11,10,10,2],[522,648,7,10,13,2],[518,101,12,6,20,1],[489,356,10,7,7,1],[555,128,10,10,18,1],[535,409,13,11,8,0],[673,517,7,6,10,2],[495,570,7,6,10,2],[506,567,12,7,16,2],[781,722,7,6,7,2],[474,358,12,6,11,1],[717,852,8,9,8,2],[642,197,10,11,8,0],[325,431,11,6,9,0],[288,306,10,6,10,0],[521,565,11,10,16,2],[772,820,7,10,8,2],[352,122,7,6,12,3],[647,124,7,6,11,0],[412,157,12,6,8,0],[726,834,9,10,10,2],[374,587,7,6,10,0]];
+
+    const KIOSKS = [
+      { id: 'K1', x: 320, y: 220, name: 'Cầu đi bộ Đường sắt (Bắc)', wifi: '1.3 Gbps', temp: '30.2°C', mist: 'Đang bật (Tự động)', buses: [{ line: 'R16', min: 4 }, { line: '02', min: 11 }] },
+      { id: 'K2', x: 420, y: 360, name: 'Trạm Danabus Quốc lộ (Bắc)', wifi: '1.6 Gbps', temp: '32.1°C', mist: 'Đang bật (Mức cao)', buses: [{ line: 'R16', min: 2 }, { line: 'R6A', min: 6 }] },
+      { id: 'K3', x: 440, y: 580, name: 'Cầu đi bộ Trung tâm', wifi: '1.5 Gbps', temp: '31.5°C', mist: 'Đang bật (Tự động)', buses: [{ line: 'R6A', min: 5 }, { line: '02', min: 14 }] },
+      { id: 'K4', x: 550, y: 760, name: 'Trạm Danabus Quốc lộ (Nam)', wifi: '1.4 Gbps', temp: '32.8°C', mist: 'Đang bật (Mức cao)', buses: [{ line: 'R16', min: 3 }, { line: 'R6A', min: 8 }] },
+      { id: 'K5', x: 570, y: 330, name: 'Cụm Trường học – Y tế', wifi: '1.2 Gbps', temp: '29.8°C', mist: 'Chế độ chờ', buses: [{ line: '02', min: 7 }, { line: 'R6A', min: 12 }] },
+      { id: 'K6', x: 620, y: 540, name: 'Khu dân cư Đông Nam', wifi: '1.1 Gbps', temp: '34.2°C', mist: 'Đang bật (Tối đa)', buses: [{ line: '02', min: 10 }] },
+      { id: 'K7', x: 370, y: 910, name: 'Cổng Công viên Trung tâm', wifi: '1.3 Gbps', temp: '28.6°C', mist: 'Chế độ chờ', buses: [{ line: 'R16', min: 6 }, { line: 'R6A', min: 15 }] }
+    ];
+
+    let citizenPins = [
+      { id: 1, x: 655, y: 610, type: 'heat', note: 'Nắng gắt buổi trưa, thiếu bóng mát' },
+      { id: 2, x: 690, y: 695, type: 'heat', note: 'Mặt đường hấp nhiệt cao khu ô bàn cờ' },
+      { id: 3, x: 615, y: 650, type: 'heat', note: 'Cần bổ sung trụ phun sương làm mát' },
+      { id: 4, x: 475, y: 515, type: 'dark', note: 'Đèn đường dọc đường sắt bị mờ' },
+      { id: 5, x: 395, y: 445, type: 'dark', note: 'Khu vực tối sau 20h gần đường sắt' },
+      { id: 6, x: 590, y: 790, type: 'flood', note: 'Đọng nước sau mưa lớn' },
+      { id: 7, x: 495, y: 660, type: 'sidewalk', note: 'Vỉa hè bong tróc, khó đi xe lăn' },
+      { id: 8, x: 645, y: 490, type: 'sidewalk', note: 'Thiếu ram dốc vỉa hè' },
+      { id: 9, x: 530, y: 410, type: 'heat', note: 'Đoạn nối cụm trường học rất nắng' }
+    ];
+
+    const ISSUE_META = {
+      heat: { icon: '☀️', color: '#EE6C4D', label: 'Điểm nóng / Thiếu bóng râm', resp: 'Đã tự động tăng phun sương làm mát & né điểm nóng!' },
+      flood: { icon: '💧', color: '#0284C7', label: 'Ngập nước', resp: 'Đã cảnh báo ngập trên lộ trình & gửi Sở GTVT.' },
+      dark: { icon: '💡', color: '#F59E0B', label: 'Thiếu đèn / Tối', resp: 'Đã tăng độ sáng đèn LED IoT lên 100%.' },
+      sidewalk: { icon: '🚧', color: '#8B5CF6', label: 'Vỉa hè hỏng', resp: 'Đã cập nhật tuyến tránh cho Chế độ Xe lăn.' }
+    };
+
+    // Exact Road Graph (100% identical to PC — never cuts across buildings!)
+    const ROAD_NODES = {
+      K1:{x:320,y:220}, K2:{x:420,y:360}, K3:{x:440,y:580}, K4:{x:550,y:760}, K5:{x:570,y:330}, K6:{x:620,y:540}, K7:{x:370,y:910},
+      EW1_NSW:{x:275.3,y:231.3}, EW1_HWW:{x:330.4,y:218.4,b:'n'}, EW1_HWE:{x:368.5,y:209.5,b:'n'}, EW1_NSE:{x:572.9,y:161.8},
+      EW2_NSW:{x:306.2,y:354.8}, EW2_HWW:{x:369.8,y:340.8}, EW2_HWE:{x:408,y:332.4}, EW2_NSE:{x:570.6,y:296.4},
+      EW3_NSW:{x:339.5,y:488}, EW3_HWW:{x:411.7,y:471.2}, EW3_HWE:{x:449.8,y:462.4}, EW3_NSE:{x:593.6,y:428.9},
+      EW4_NSW:{x:371.2,y:615}, EW4_HWW:{x:450.9,y:593.5,b:'c'}, EW4_HWE:{x:488.6,y:583.3,b:'c'}, EW4_NSE:{x:622.4,y:547.3},
+      EW5_PK:{x:404,y:746.2}, EW5_HWW:{x:492.8,y:723.8}, EW5_HWE:{x:530.7,y:714.2}, EW5_NSE:{x:665.9,y:680},
+      GH1_GV1:{x:525.4,y:571.2}, GH1_GV2:{x:580.7,y:554.3}, GH1_GV3:{x:635.8,y:537.6},
+      GH2_HWE:{x:506.6,y:639.4}, GH2_GV1:{x:543.5,y:628.4}, GH2_GV2:{x:598.9,y:611.8}, GH2_GV3:{x:654.1,y:595.3},
+      GH3_HWE:{x:524.9,y:696.4}, GH3_GV1:{x:561.7,y:685.6}, GH3_GV2:{x:617.1,y:669.3}, GH3_GV3:{x:672.5,y:653},
+      GH4_HWE:{x:543.2,y:753.3}, GH4_GV1:{x:579.8,y:742.7}, GH4_GV2:{x:635.3,y:726.7}, GH4_GV3:{x:690.8,y:710.7},
+      GH5_HWE:{x:561.5,y:810.3}, GH5_GV1:{x:598,y:799.9}, GH5_GV2:{x:653.5,y:784.1},
+      PK_N:{x:386,y:672}, PK_MID:{x:422,y:830}, PK_PLZ:{x:425,y:895}
+    };
+    const ROAD_EDGES = [
+      ['K1','EW1_NSW','shaded'],['K1','EW1_HWW','shaded'],['K2','EW2_HWE','street'],['K2','EW3_HWE','bus'],
+      ['K3','EW4_NSW','shaded'],['K3','EW4_HWW','shaded'],['K4','GH4_HWE','street'],['K4','GH4_GV1','street'],
+      ['K5','EW2_NSE','shaded'],['K5','EW3_NSE','shaded'],['K6','EW4_NSE','street'],['K6','GH1_GV2','street'],['K6','GH1_GV3','street'],['K7','PK_PLZ','shaded'],
+      ['EW1_HWW','EW1_HWE','overpass'],['EW4_HWW','EW4_HWE','overpass'],['EW2_HWW','EW2_HWE','barrier'],['EW5_HWW','EW5_HWE','barrier'],
+      ['EW1_HWE','EW1_NSE','shaded'],['EW2_NSW','EW2_HWW','street'],['EW2_HWE','EW2_NSE','street'],['EW3_NSW','EW3_HWW','street'],['EW3_HWE','EW3_NSE','street'],
+      ['EW4_HWE','GH1_GV1','shaded'],['GH1_GV1','GH1_GV2','shaded'],['GH1_GV2','EW4_NSE','shaded'],['EW5_PK','EW5_HWW','shaded'],['EW5_HWE','GH3_GV1','heat'],
+      ['EW1_NSW','EW2_NSW','shaded'],['EW2_NSW','EW3_NSW','shaded'],['EW3_NSW','EW4_NSW','shaded'],
+      ['EW4_NSW','PK_N','shaded'],['PK_N','EW5_PK','shaded'],['EW5_PK','PK_MID','shaded'],['PK_MID','PK_PLZ','shaded'],
+      ['EW1_HWW','EW2_HWW','street'],['EW2_HWW','EW3_HWW','street'],['EW3_HWW','EW4_HWW','street'],['EW4_HWW','EW5_HWW','street'],
+      ['EW1_HWE','EW2_HWE','bus'],['EW2_HWE','K2','bus'],['K2','EW3_HWE','bus'],['EW3_HWE','EW4_HWE','bus'],
+      ['EW4_HWE','GH2_HWE','bus'],['GH2_HWE','GH3_HWE','bus'],['GH3_HWE','EW5_HWE','bus'],['EW5_HWE','GH4_HWE','bus'],['GH4_HWE','GH5_HWE','street'],
+      ['EW1_NSE','EW2_NSE','shaded'],['EW3_NSE','EW4_NSE','shaded'],['EW4_NSE','GH2_GV3','heat'],['GH2_GV3','GH3_GV3','heat'],['GH3_GV3','EW5_NSE','heat'],['EW5_NSE','GH4_GV3','heat'],
+      ['GH2_HWE','GH2_GV1','heat'],['GH2_GV1','GH2_GV2','heat'],['GH2_GV2','GH2_GV3','heat'],
+      ['GH3_HWE','GH3_GV1','heat'],['GH3_GV1','GH3_GV2','heat'],['GH3_GV2','GH3_GV3','heat'],
+      ['GH4_HWE','GH4_GV1','street'],['GH4_GV1','GH4_GV2','heat'],['GH4_GV2','GH4_GV3','heat'],['GH5_HWE','GH5_GV1','street'],['GH5_GV1','GH5_GV2','heat'],
+      ['GH1_GV1','GH2_GV1','heat'],['GH2_GV1','GH3_GV1','heat'],['GH3_GV1','GH4_GV1','heat'],['GH4_GV1','GH5_GV1','heat'],
+      ['GH1_GV2','GH2_GV2','heat'],['GH2_GV2','GH3_GV2','heat'],['GH3_GV2','GH4_GV2','heat'],['GH4_GV2','GH5_GV2','heat'],['GH1_GV3','GH2_GV3','heat']
+    ];
+
+    const ACCOUNTS_KEY = 'meso_smartcity_accounts_v1';
+    const SESSION_KEY = 'meso_smartcity_tab_session_v1';
+    const DEFAULT_ACCS = [
+      { username: 'admin', password: '123456', name: 'Quản trị viên Hệ thống', role: 'admin', ward: 'Trung tâm Điều hành Smart City Đà Nẵng', status: 'active' },
+      { username: 'congdan', password: '123456', name: 'Nguyễn Minh Anh', role: 'citizen', ward: 'Quận Thanh Khê, Đà Nẵng', status: 'active' }
+    ];
+
+    let accounts = [], curUser = null, mobTab = 'map', mobMapMode = '3d', mobRouteMode = 'cool';
+    let mobPinMode = false, pendingPin = null, mobIssueType = 'heat', lastSpeech = '';
+    const M3D = { ready:false, scene:null, camera:null, renderer:null, controls:null, ray:null, ground:null, isNight:false, camAnim:null, groups:{}, kLabels:[], pLabels:[], bLabels:[], kRings:[], mist:[], barriers:[], train:null, routeGrp:null, routeCurve:null, beads:[], streetMats:[], bldMat:null, hemi:null, sun:null };
+
+    function showMobToast(msg) {
+      const t = document.getElementById('m-toast');
+      t.innerHTML = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._mt);
+      window._mt = setTimeout(() => t.classList.add('hidden'), 4200);
+    }
+
+    // --- AUTH ---
+    function loadAccs() {
+      try {
+        const raw = localStorage.getItem(ACCOUNTS_KEY);
+        if (raw) { const p = JSON.parse(raw); if (Array.isArray(p) && p.length) { accounts = p; return; } }
+      } catch (e) {}
+      accounts = JSON.parse(JSON.stringify(DEFAULT_ACCS));
+      try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) {}
+    }
+    function switchMobAuth(mode) {
+      const isL = mode === 'login';
+      document.getElementById('m-login-form').classList.toggle('hidden', !isL);
+      document.getElementById('m-reg-form').classList.toggle('hidden', isL);
+      document.getElementById('m-auth-err').classList.add('hidden');
+      document.getElementById('m-auth-tab-login').className = isL ? 'py-1.5 rounded-lg bg-mesoNavy text-white shadow-sm' : 'py-1.5 rounded-lg text-slate-500';
+      document.getElementById('m-auth-tab-reg').className = !isL ? 'py-1.5 rounded-lg bg-mesoCoral text-white shadow-sm' : 'py-1.5 rounded-lg text-slate-500';
+    }
+    function quickMobFill(u, p) { switchMobAuth('login'); document.getElementById('m-login-u').value = u; document.getElementById('m-login-p').value = p; }
+    function handleMobLogin(e) {
+      e.preventDefault(); loadAccs();
+      const u = document.getElementById('m-login-u').value.trim(), p = document.getElementById('m-login-p').value.trim();
+      const acc = accounts.find(a => a.username.toLowerCase() === u.toLowerCase());
+      if (!acc || acc.password !== p) { const b = document.getElementById('m-auth-err'); b.textContent = 'Sai tài khoản hoặc mật khẩu!'; b.classList.remove('hidden'); return; }
+      if (acc.status === 'locked') { const b = document.getElementById('m-auth-err'); b.textContent = 'Tài khoản đang bị khóa!'; b.classList.remove('hidden'); return; }
+      applyMobUser(acc);
+    }
+    function handleMobRegister(e) {
+      e.preventDefault(); loadAccs();
+      const u = document.getElementById('m-reg-u').value.trim(), n = document.getElementById('m-reg-n').value.trim(), w = document.getElementById('m-reg-w').value.trim();
+      const p1 = document.getElementById('m-reg-p1').value.trim(), p2 = document.getElementById('m-reg-p2').value.trim();
+      const b = document.getElementById('m-auth-err');
+      if (u.toLowerCase() === 'admin' || accounts.some(a => a.username.toLowerCase() === u.toLowerCase())) { b.textContent = 'Tên tài khoản đã tồn tại!'; b.classList.remove('hidden'); return; }
+      if (p1 !== p2) { b.textContent = 'Mật khẩu nhập lại không khớp!'; b.classList.remove('hidden'); return; }
+      const acc = { username: u, password: p1, name: n, role: 'citizen', ward: w, status: 'active' };
+      accounts.push(acc);
+      try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (ex) {}
+      applyMobUser(acc);
+      showMobToast(`Chào mừng <strong>${n}</strong>! Đã tạo tài khoản thành công.`);
+    }
+    function applyMobUser(acc) {
+      curUser = acc;
+      try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ username: acc.username, role: acc.role })); } catch (e) {}
+      document.getElementById('mob-auth-overlay').classList.add('hidden');
+      const isAdm = acc.role === 'admin';
+      const rb = document.getElementById('m-hdr-role');
+      rb.textContent = isAdm ? 'ADMIN' : 'CÔNG DÂN';
+      rb.className = isAdm ? 'text-[8px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-mesoCoral text-white leading-none' : 'text-[8px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-mesoTeal text-white leading-none';
+      document.getElementById('m-hdr-user').textContent = acc.name;
+      document.getElementById('m-acc-role-tag').textContent = isAdm ? 'Quản trị viên (Admin)' : 'Công dân Đà Nẵng';
+      document.getElementById('m-acc-role-tag').className = isAdm ? 'text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-mesoCoral text-white' : 'text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-mesoTeal text-white';
+      document.getElementById('m-acc-name').textContent = acc.name;
+      document.getElementById('m-acc-user').textContent = '@' + acc.username;
+      document.getElementById('m-acc-ward').textContent = acc.ward || 'TP. Đà Nẵng';
+      document.getElementById('m-admin-section').classList.toggle('hidden', !isAdm);
+      renderMobKiosksList();
+      renderMobAdminIncidents();
+    }
+    function mobLogout() {
+      curUser = null;
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+      document.getElementById('mob-auth-overlay').classList.remove('hidden');
+      switchMobAuth('login');
+    }
+
+    // --- TABS & MAP MODE ---
+    function switchMobTab(tab) {
+      mobTab = tab;
+      ['map','route','kiosks','account'].forEach(t => {
+        document.getElementById(`m-tab-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`m-nav-${t}`);
+        if (btn) btn.className = t === tab ? 'm-nav-btn flex flex-col items-center w-16 text-[#2DD4BF]' : 'm-nav-btn flex flex-col items-center w-16 text-teal-100';
+      });
+      if (tab === 'map') setTimeout(resizeM3D, 40);
+      if (tab === 'kiosks') renderMobKiosksList();
+      if (tab === 'account') renderMobAdminIncidents();
+    }
+    function setMobMapMode(mode) {
+      mobMapMode = mode;
+      document.getElementById('m-3d-wrap').classList.toggle('hidden', mode !== '3d');
+      document.getElementById('m-2d-wrap').classList.toggle('hidden', mode !== '2d');
+      document.getElementById('m-cam-chips').classList.toggle('hidden', mode !== '3d');
+      document.getElementById('m-mode-3d').className = mode === '3d' ? 'px-2.5 py-1 rounded-lg bg-mesoTeal text-white' : 'px-2.5 py-1 rounded-lg text-slate-600';
+      document.getElementById('m-mode-2d').className = mode === '2d' ? 'px-2.5 py-1 rounded-lg bg-mesoTeal text-white' : 'px-2.5 py-1 rounded-lg text-slate-600';
+      if (mode === '3d') setTimeout(resizeM3D, 30);
+    }
+    function toggleMobLayerSheet(force) {
+      const s = document.getElementById('m-layer-sheet');
+      if (typeof force === 'boolean') s.classList.toggle('hidden', !force);
+      else s.classList.toggle('hidden');
+    }
+    function setMobLayer(key, vis) {
+      if (key === '5g') { document.getElementById('m-svg-5g').style.opacity = vis ? '1' : '0'; if (M3D.groups.cov5g) M3D.groups.cov5g.visible = vis; }
+      if (key === 'heat') { document.getElementById('m-svg-heat').style.opacity = vis ? '1' : '0'; if (M3D.groups.heat) M3D.groups.heat.visible = vis; }
+      if (key === 'pins') { document.getElementById('m-svg-pins').style.opacity = vis ? '1' : '0'; if (M3D.groups.pins) M3D.groups.pins.visible = vis; M3D.pLabels.forEach(p => p.el.style.display = vis ? 'flex' : 'none'); }
+    }
+
+    // --- DIJKSTRA ROAD ROUTER ---
+    function findMobRoadRoute(startId, endId, mode) {
+      const adj = {}; Object.keys(ROAD_NODES).forEach(k => adj[k] = []);
+      const wts = { cool:{shaded:0.78,overpass:0.9,street:1.05,bus:1.25,heat:2.3,barrier:6.5}, multimodal:{bus:0.42,street:1,shaded:1.05,overpass:1.15,heat:1.25,barrier:1.5}, wheelchair:{shaded:0.85,overpass:0.85,street:1,bus:1.15,heat:1.45,barrier:25} }[mode];
+      ROAD_EDGES.forEach(([u, v, t]) => {
+        const a = ROAD_NODES[u], b = ROAD_NODES[v];
+        let m = wts[t] || 1;
+        const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+        citizenPins.forEach(p => { if (!p.resolved && Math.hypot(mx-p.x,my-p.y)<42) { if (mode==='wheelchair'&&p.type==='sidewalk') m*=4.5; if (mode==='cool'&&p.type==='heat') m*=1.85; } });
+        const c = Math.hypot(b.x-a.x, b.y-a.y) * m;
+        adj[u].push({to:v,c}); adj[v].push({to:u,c});
+      });
+      const dist = {}, prev = {}, vis = new Set();
+      Object.keys(ROAD_NODES).forEach(k => dist[k] = Infinity); dist[startId] = 0;
+      while (true) {
+        let cur = null, best = Infinity;
+        for (const k of Object.keys(dist)) if (!vis.has(k) && dist[k] < best) { best = dist[k]; cur = k; }
+        if (!cur || cur === endId) break;
+        vis.add(cur);
+        for (const e of adj[cur]) { const alt = dist[cur] + e.c; if (alt < dist[e.to]) { dist[e.to] = alt; prev[e.to] = cur; } }
+      }
+      const ids = []; let c = endId; while (c) { ids.unshift(c); if (c === startId) break; c = prev[c]; }
+      return ids.map(id => [ROAD_NODES[id].x, ROAD_NODES[id].y, ROAD_NODES[id].b || null]);
+    }
+    function setMobRouteMode(mode) {
+      mobRouteMode = mode;
+      document.querySelectorAll('.m-rm-btn').forEach(b => b.className = 'm-rm-btn p-2 rounded-xl border border-slate-200 text-[10px] font-bold text-slate-600');
+      document.getElementById(`m-rm-${mode}`).className = 'm-rm-btn p-2 rounded-xl border-2 border-mesoTeal bg-mesoTeal/10 text-[10px] font-extrabold text-mesoNavy';
+      calcMobRoute(false);
+    }
+    function calcMobRoute(goMap) {
+      const oId = document.getElementById('m-sel-o').value, dId = document.getElementById('m-sel-d').value;
+      if (oId === dId) return showMobToast('Vui lòng chọn điểm đi và điểm đến khác nhau!');
+      const o = KIOSKS.find(k => k.id === oId), d = KIOSKS.find(k => k.id === dId);
+      const pts = findMobRoadRoute(oId, dId, mobRouteMode);
+      const col = mobRouteMode === 'cool' ? '#2B9E9B' : (mobRouteMode === 'multimodal' ? '#EE6C4D' : '#4F46E5');
+      const pStr = pts.map((p,i) => `${i===0?'M':'L'} ${p[0]} ${p[1]}`).join(' ');
+      document.getElementById('m-svg-route').innerHTML = `<path d="${pStr}" fill="none" stroke="#FFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/><path d="${pStr}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" class="route-animated"/>`;
+      updateM3DRoute(pts, col);
+      let dPx = 0; for (let i=1;i<pts.length;i++) dPx += Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
+      const dm = Math.round(dPx * 1.65), mins = mobRouteMode === 'multimodal' ? Math.max(4, Math.round(dm/130)) : Math.max(3, Math.round(dm/72));
+      document.getElementById('m-res-time').textContent = `${mins} phút`;
+      document.getElementById('m-res-dist').textContent = `(${dm} m)`;
+      document.getElementById('m-map-route-summary').textContent = `${oId} → ${dId} • ${mins} phút (${dm} m)`;
+      const note = mobRouteMode === 'cool' ? 'Bám sát trục đường xanh & cầu vượt, giảm nhiệt -3.4°C' : (mobRouteMode === 'multimodal' ? 'Đi dọc Quốc lộ kết hợp tuyến Danabus R16/R6A' : '100% không bậc cấp, qua cầu vượt thang máy K1/K3');
+      document.getElementById('m-res-note').textContent = note;
+      const steps = [`Xuất phát từ ${o.id} (${o.name}).`, 'Di chuyển bám sát các giao lộ đường phố thực tế (không băng qua nhà).', mobRouteMode === 'multimodal' ? 'Bắt xe buýt Danabus dọc Quốc lộ Bắc – Nam.' : 'Vượt đường sắt an toàn qua Cầu vượt đi bộ.', `Đến đích tại ${d.id} (${d.name}).`];
+      document.getElementById('m-res-steps').innerHTML = steps.map(s => `<li>${s}</li>`).join('');
+      lastSpeech = `Lộ trình từ ${o.name} đến ${d.name}, dài ${dm} mét, khoảng ${mins} phút.`;
+      if (goMap) switchMobTab('map');
+    }
+    function speakMobRoute() {
+      if ('speechSynthesis' in window && lastSpeech) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(lastSpeech); u.lang = 'vi-VN'; window.speechSynthesis.speak(u); }
+      showMobToast('Đang đọc chỉ đường AI Voice...');
+    }
+
+    // --- KIOSKS & ADMIN ---
+    function renderMobKiosksList() {
+      const box = document.getElementById('m-kiosks-list');
+      const isAdm = curUser && curUser.role === 'admin';
+      box.innerHTML = KIOSKS.map(k => {
+        const on = k.mist.includes('Đang bật');
+        return `<div class="bg-white hc-card rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div><span class="px-2 py-0.5 rounded-md bg-mesoNavy text-white font-extrabold text-[10px]">${k.id}</span> <span class="text-xs font-extrabold text-mesoNavy hc-muted ml-1">${k.name}</span></div>
+            <span class="text-xs font-extrabold text-mesoCoral">${k.temp}</span>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-500">
+            <span>Wi-Fi 5G: <strong class="text-mesoTeal">${k.wifi}</strong></span>
+            <span>Phun sương: <strong class="${on?'text-emerald-600':'text-slate-400'}">${k.mist}</strong></span>
+          </div>
+          <div class="flex gap-1.5 text-[10px]">${k.buses.map(b => `<span class="bg-mesoBg px-2 py-0.5 rounded-lg font-bold text-mesoNavy">Bus ${b.line}: <strong class="text-mesoCoral">${b.min}p</strong></span>`).join('')}</div>
+          <div class="flex gap-1.5 pt-1">
+            <button onclick="document.getElementById('m-sel-o').value='${k.id}';calcMobRoute(true)" class="flex-1 bg-mesoTeal text-white py-1.5 rounded-xl text-[10px] font-extrabold">Từ đây</button>
+            <button onclick="document.getElementById('m-sel-d').value='${k.id}';calcMobRoute(true)" class="flex-1 bg-mesoNavy text-white py-1.5 rounded-xl text-[10px] font-extrabold">Đến đây</button>
+            ${isAdm ? `<button onclick="mobAdminToggleMist('${k.id}')" class="px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold ${on?'bg-mesoCoral text-white':'bg-emerald-600 text-white'}">${on?'Tắt sương':'Bật sương'}</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    }
+    function mobAdminToggleMist(id) {
+      const k = KIOSKS.find(i => i.id === id); if (!k) return;
+      k.mist = k.mist.includes('Đang bật') ? 'Chế độ chờ' : 'Đang bật (Admin)';
+      M3D.mist.forEach(p => { if (p.userData.kId === id) p.visible = k.mist.includes('Đang bật'); });
+      renderMobKiosksList();
+    }
+    function mobAdminAllMist(on) {
+      KIOSKS.forEach(k => k.mist = on ? 'Đang bật (Admin)' : 'Chế độ chờ');
+      M3D.mist.forEach(p => p.visible = on);
+      renderMobKiosksList();
+      showMobToast(`Admin đã ${on?'BẬT':'TẮT'} phun sương toàn bộ 7 Kiosk 5G!`);
+    }
+    function renderMobAdminIncidents() {
+      const box = document.getElementById('m-adm-incidents');
+      const cnt = document.getElementById('m-adm-pin-count');
+      if (cnt) cnt.textContent = `${citizenPins.length} sự cố`;
+      if (!box) return;
+      box.innerHTML = citizenPins.map(p => `<div class="p-2.5 rounded-xl bg-mesoBg border border-slate-200 flex items-center justify-between gap-2 text-[11px]">
+        <div class="min-w-0"><span class="font-extrabold">${ISSUE_META[p.type].icon} ${ISSUE_META[p.type].label}</span><p class="text-[10px] text-slate-500 truncate">${p.note}</p></div>
+        <button onclick="mobAdminDelPin(${p.id})" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold text-[10px] shrink-0">Xóa</button>
+      </div>`).join('');
+    }
+    function mobAdminDelPin(id) { citizenPins = citizenPins.filter(p => p.id !== id); renderMobSvgAnd3DPins(); renderMobAdminIncidents(); calcMobRoute(false); }
+
+    // --- PINNING ---
+    function toggleMobPinMode(force) {
+      mobPinMode = typeof force === 'boolean' ? force : !mobPinMode;
+      if (mobPinMode && mobTab !== 'map') switchMobTab('map');
+      document.getElementById('m-pin-banner').classList.toggle('hidden', !mobPinMode);
+    }
+    function openMobPinSheet(sx, sy) {
+      pendingPin = { x: Math.round(sx), y: Math.round(sy) };
+      document.getElementById('m-pin-coord').textContent = `Tọa độ Meso: X=${pendingPin.x}, Y=${pendingPin.y}`;
+      document.getElementById('m-pin-note').value = '';
+      document.getElementById('m-pin-sheet').classList.remove('hidden');
+    }
+    function selMobIssue(t) {
+      mobIssueType = t;
+      document.querySelectorAll('.m-iss-btn').forEach(b => b.className = 'm-iss-btn p-2.5 rounded-xl border border-slate-200 text-left');
+      document.getElementById(`mi-${t}`).className = 'm-iss-btn p-2.5 rounded-xl border-2 border-mesoCoral bg-mesoCoral/10 text-left';
+    }
+    function submitMobPin() {
+      if (!pendingPin) return;
+      const note = document.getElementById('m-pin-note').value.trim() || ISSUE_META[mobIssueType].label;
+      citizenPins.push({ id: Date.now(), x: pendingPin.x, y: pendingPin.y, type: mobIssueType, note });
+      document.getElementById('m-pin-sheet').classList.add('hidden');
+      toggleMobPinMode(false);
+      renderMobSvgAnd3DPins();
+      calcMobRoute(false);
+      showMobToast(`${ISSUE_META[mobIssueType].icon} ${ISSUE_META[mobIssueType].resp}`);
+    }
+
+    function renderMobSvgBase() {
+      const g5 = document.getElementById('m-svg-5g'), gk = document.getElementById('m-svg-kiosks');
+      g5.innerHTML = ''; gk.innerHTML = '';
+      KIOSKS.forEach(k => {
+        const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+        c.setAttribute('cx',k.x); c.setAttribute('cy',k.y); c.setAttribute('r','112'); c.setAttribute('fill','url(#mCov5G)'); c.setAttribute('stroke','#2B9E9B'); c.setAttribute('stroke-dasharray','5 5');
+        g5.appendChild(c);
+        const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+        g.setAttribute('transform',`translate(${k.x},${k.y})`);
+        g.innerHTML = `<circle r="18" fill="#FFF" stroke="#2B9E9B" stroke-width="3.5"/><circle r="11" fill="#2B9E9B"/><text y="4" text-anchor="middle" font-size="10" font-weight="800" fill="#FFF">${k.id}</text>`;
+        g.onclick = () => showMobToast(`<strong>${k.id} – ${k.name}</strong><br/>Wi-Fi: ${k.wifi} · Nhiệt: ${k.temp} · ${k.mist}`);
+        gk.appendChild(g);
+      });
+    }
+
+    function renderMobSvgAnd3DPins() {
+      const gp = document.getElementById('m-svg-pins'); gp.innerHTML = '';
+      citizenPins.forEach(p => {
+        const m = ISSUE_META[p.type];
+        const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+        g.setAttribute('transform',`translate(${p.x},${p.y})`);
+        g.innerHTML = `<circle r="12" fill="${m.color}" stroke="#FFF" stroke-width="2.5"/><text y="4" text-anchor="middle" font-size="11">${m.icon}</text>`;
+        g.onclick = () => showMobToast(`${m.icon} <strong>${m.label}</strong>: ${p.note}`);
+        gp.appendChild(g);
+      });
+      if (!M3D.ready) return;
+      const grp = M3D.groups.pins; while (grp.children.length) grp.remove(grp.children[0]);
+      M3D.pLabels.forEach(i => i.el.remove()); M3D.pLabels = [];
+      const lr = document.getElementById('m-labels-3d');
+      citizenPins.forEach(p => {
+        const m = ISSUE_META[p.type], col = new THREE.Color(m.color), px = p.x-500, pz = p.y-500;
+        const g = new THREE.Group(); g.position.set(px, 0.8, pz);
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,15,6), new THREE.MeshBasicMaterial({color:col})); st.position.y = 7.5; g.add(st);
+        const hd = new THREE.Mesh(new THREE.SphereGeometry(3.8,10,10), new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.5})); hd.position.y = 16; g.add(hd);
+        grp.add(g);
+        const el = document.createElement('button'); el.className = 'label-3d pin-lbl'; el.style.background = m.color; el.textContent = m.icon;
+        el.onclick = (e) => { e.stopPropagation(); showMobToast(`${m.icon} <strong>${m.label}</strong>: ${p.note}`); };
+        lr.appendChild(el); M3D.pLabels.push({ pos: new THREE.Vector3(px, 21, pz), el });
+      });
+    }
+
+    // --- 3D ENGINE (3d_v2.skp + FULL FLOORPLAN) ---
+    const M_CAMS = {
+      overview: { pos:[-260,440,460], tgt:[15,0,20] },
+      overpass: { pos:[-150,120,220], tgt:[-45,10,65] },
+      heatzone: { pos:[330,210,380],  tgt:[145,5,165] },
+      park:     { pos:[-260,150,480], tgt:[-90,5,340] }
+    };
+    function setMobCam(n) {
+      const c = M_CAMS[n]; if (!c || !M3D.ready) return;
+      M3D.camAnim = { sp: M3D.camera.position.clone(), ep: new THREE.Vector3(...c.pos), st: M3D.controls.target.clone(), et: new THREE.Vector3(...c.tgt), t: 0 };
+    }
+    function toggleMobNight() {
+      if (!M3D.ready) return;
+      M3D.isNight = !M3D.isNight;
+      M3D.scene.background = new THREE.Color(M3D.isNight ? 0x0B1528 : 0xDCEEF4);
+      M3D.hemi.intensity = M3D.isNight ? 0.25 : 0.8; M3D.sun.intensity = M3D.isNight ? 0.28 : 0.92;
+      M3D.streetMats.forEach(m => m.emissiveIntensity = M3D.isNight ? 2.4 : 0.25);
+      document.getElementById('m-btn-night').textContent = M3D.isNight ? 'Ban ngày' : 'Đêm IoT';
+    }
+    function makePoly3D(pts, h, y0, mat) {
+      const sh = new THREE.Shape();
+      pts.forEach((p,i) => i===0 ? sh.moveTo(p[0]-500, 500-p[1]) : sh.lineTo(p[0]-500, 500-p[1]));
+      sh.closePath();
+      const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }); g.rotateX(-Math.PI/2);
+      const m = new THREE.Mesh(g, mat); m.position.y = y0; return m;
+    }
+    function makeRoad3D(x1,y1,x2,y2,w,ye,mat) {
+      const dx=x2-x1, dz=y2-y1, len=Math.hypot(dx,dz);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w,0.35,len), mat);
+      m.position.set((x1+x2)/2-500, ye, (y1+y2)/2-500); m.rotation.y = Math.atan2(dx,dz); return m;
+    }
+    function updateM3DRoute(pts, colHex) {
+      if (!M3D.ready) return;
+      const g = M3D.routeGrp; while (g.children.length) g.remove(g.children[0]); M3D.beads = [];
+      const vecs = [];
+      for (let i=0;i<pts.length;i++) {
+        const [sx,sy,bt] = pts[i], pb = i>0?pts[i-1][2]:null, nb = i<pts.length-1?pts[i+1][2]:null;
+        const onBr = bt && (pb===bt || nb===bt);
+        if (onBr && pb!==bt) { vecs.push(new THREE.Vector3(sx-500,2.4,sy-500), new THREE.Vector3(sx-500,16.8,sy-500)); }
+        else if (onBr && nb!==bt) { vecs.push(new THREE.Vector3(sx-500,16.8,sy-500), new THREE.Vector3(sx-500,2.4,sy-500)); }
+        else vecs.push(new THREE.Vector3(sx-500,2.4,sy-500));
+      }
+      const cp = new THREE.CurvePath();
+      for (let i=0;i<vecs.length-1;i++) if (vecs[i].distanceTo(vecs[i+1])>0.2) cp.add(new THREE.LineCurve3(vecs[i], vecs[i+1]));
+      if (!cp.curves.length) return;
+      M3D.routeCurve = cp;
+      const mat = new THREE.MeshStandardMaterial({ color:new THREE.Color(colHex), emissive:new THREE.Color(colHex), emissiveIntensity:0.7 });
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(cp, Math.min(160, vecs.length*12), 2.5, 8, false), mat));
+      const bMat = new THREE.MeshBasicMaterial({color:0xFFFFFF});
+      for (let i=0;i<5;i++) { const bd = new THREE.Mesh(new THREE.SphereGeometry(4,10,10), bMat); bd.userData={t:i/5}; g.add(bd); M3D.beads.push(bd); }
+    }
+
+    function initMob3D() {
+      const c = document.getElementById('m-canvas-3d'); if (!c || typeof THREE === 'undefined') return;
+      const sc = new THREE.Scene(); sc.background = new THREE.Color(0xDCEEF4); M3D.scene = sc;
+      const cam = new THREE.PerspectiveCamera(46, (c.clientWidth||390)/(c.clientHeight||640), 2, 3000);
+      cam.position.set(...M_CAMS.overview.pos); M3D.camera = cam;
+      const ren = new THREE.WebGLRenderer({ antialias: true });
+      ren.setSize(c.clientWidth||390, c.clientHeight||640);
+      ren.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+      c.appendChild(ren.domElement); M3D.renderer = ren;
+      const ctl = new THREE.OrbitControls(cam, ren.domElement);
+      ctl.target.set(...M_CAMS.overview.tgt); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI/2 - 0.05; ctl.minDistance = 60; ctl.maxDistance = 1200;
+      M3D.controls = ctl; M3D.ray = new THREE.Raycaster();
+
+      M3D.hemi = new THREE.HemisphereLight(0xF8FAFC, 0x94A3B8, 0.8); sc.add(M3D.hemi);
+      M3D.sun = new THREE.DirectionalLight(0xFFFDF5, 0.92); M3D.sun.position.set(260,440,200); sc.add(M3D.sun);
+
+      // Ground + Meso Base + Red Boundary
+      const gGeo = new THREE.PlaneGeometry(2200,2200); gGeo.rotateX(-Math.PI/2);
+      M3D.ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({color:0xE3E9E7,roughness:0.95}));
+      M3D.ground.position.y = -0.2; sc.add(M3D.ground);
+      const mesoPts = [[175,155],[585,25],[660,25],[655,310],[685,480],[825,820],[430,975],[315,945],[250,650]];
+      sc.add(makePoly3D(mesoPts, 0.45, 0, new THREE.MeshStandardMaterial({color:0xF7FAF9,roughness:0.9})));
+      const bMat = new THREE.MeshBasicMaterial({color:0xDC2626});
+      for (let i=0;i<mesoPts.length;i++) {
+        const p1=mesoPts[i], p2=mesoPts[(i+1)%mesoPts.length], dx=p2[0]-p1[0], dy=p2[1]-p1[1], d=Math.hypot(dx,dy), a=Math.atan2(dx,dy);
+        for (let s=0;s<d;s+=22) { const sl=Math.min(14,d-s), t=(s+sl/2)/d; const dm=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.2,sl),bMat); dm.position.set(p1[0]+dx*t-500,1.1,p1[1]+dy*t-500); dm.rotation.y=a; sc.add(dm); }
+      }
+
+      // 1,178 SKP Buildings via InstancedMesh
+      if (typeof SKP_BUILDINGS !== 'undefined') {
+        const cnt = SKP_BUILDINGS.length;
+        const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshStandardMaterial({color:0xFFFFFF,roughness:0.75}), cnt);
+        const roof = new THREE.InstancedMesh(new THREE.BoxGeometry(1.04,1,1.04), new THREE.MeshStandardMaterial({color:0xFFFFFF,roughness:0.8}), cnt);
+        const dm = new THREE.Object3D(), col = new THREE.Color(), rcol = new THREE.Color(), ang = 17.5*Math.PI/180;
+        const pal = [[0xF1F5F9,0xEAE4DC],[0xDCE9F5,0xCFDFF0],[0xF2E5DA,0xE8D5C4],[0xE4ECF2,0xEEF3F7]];
+        const rpal = [[0x94A3B8,0xA87C65],[0x3B6E8C,0x52829E],[0xC96F53,0xB85D43],[0x475569,0x64748B]];
+        for (let i=0;i<cnt;i++) {
+          const [sx,sy,w,d,hr,k] = SKP_BUILDINGS[i], h = hr*1.35;
+          dm.position.set(sx-500, 0.45+h/2, sy-500); dm.rotation.set(0,ang,0); dm.scale.set(w,h,d); dm.updateMatrix();
+          body.setMatrixAt(i, dm.matrix); col.setHex((pal[k]||pal[0])[i%2]); body.setColorAt(i, col);
+          dm.position.set(sx-500, 0.45+h+0.45, sy-500); dm.scale.set(w,0.9,d); dm.updateMatrix();
+          roof.setMatrixAt(i, dm.matrix); rcol.setHex((rpal[k]||rpal[0])[i%2]); roof.setColorAt(i, rcol);
+        }
+        body.instanceMatrix.needsUpdate = body.instanceColor.needsUpdate = true;
+        roof.instanceMatrix.needsUpdate = roof.instanceColor.needsUpdate = true;
+        sc.add(body); sc.add(roof);
+      }
+
+      // 7 Green Parks + Fountain
+      const pks = [
+        [[355,640],[420,630],[470,790],[520,895],[430,968],[320,940],[310,855],[365,830]],
+        [[182,175],[248,162],[260,222],[195,235]], [[275,485],[355,470],[385,545],[320,565],[270,530]],
+        [[480,175],[545,162],[552,198],[487,210]], [[575,215],[635,215],[638,265],[595,285],[570,350],[545,420],[535,415],[560,330],[575,265]],
+        [[535,500],[605,485],[620,538],[550,555]], [[605,915],[820,815],[828,830],[612,930]]
+      ];
+      const pkMat = new THREE.MeshStandardMaterial({color:0x4E8354,roughness:0.9});
+      pks.forEach(p => sc.add(makePoly3D(p, 0.55, 0.45, pkMat)));
+      const fnt = new THREE.Mesh(new THREE.CylinderGeometry(12,13,1.4,20), new THREE.MeshStandardMaterial({color:0x38BDF8}));
+      fnt.position.set(425-500, 1.4, 895-500); sc.add(fnt);
+
+      // Roads + Highway + Railway + Overpasses
+      const rMat = new THREE.MeshStandardMaterial({color:0x64748B});
+      [[195,250,645,145,5.5],[215,375,645,280,5.5],[245,510,675,410,5.5],[260,645,705,525,7],[290,775,765,655,5.5],
+       [255,150,375,630,4.5],[575,35,570,330,5.5],[570,330,620,540,5.5],[620,540,725,860,5.5]].forEach(r => sc.add(makeRoad3D(r[0],r[1],r[2],r[3],r[4],0.56,rMat)));
+      const gMat = new THREE.MeshStandardMaterial({color:0x94A3B8});
+      [[480,585,710,515],[498,642,732,572],[516,699,754,629],[534,756,776,686],[552,813,798,743],[570,870,818,800],
+       [525,570,625,885],[580,552,680,868],[635,535,735,850],[690,518,790,832]].forEach(r => sc.add(makeRoad3D(r[0],r[1],r[2],r[3],3,0.52,gMat)));
+      sc.add(makeRoad3D(312,112,578,940,24,0.68, new THREE.MeshStandardMaterial({color:0x2D3A4B})));
+      sc.add(makeRoad3D(326,108,592,936,8,0.74, new THREE.MeshStandardMaterial({color:0x334155})));
+
+      // 2 Pedestrian Overpasses
+      const brMat = new THREE.MeshStandardMaterial({color:0x2B9E9B});
+      [[348,217,78],[451,575,82]].forEach(([cx,cy,len]) => {
+        const g = new THREE.Group(); g.position.set(cx-500,0,cy-500); g.rotation.y = 17.5*Math.PI/180;
+        const dk = new THREE.Mesh(new THREE.BoxGeometry(len,2.2,11), brMat); dk.position.y = 15; g.add(dk);
+        [-len*0.44, len*0.44].forEach(x => { const tw = new THREE.Mesh(new THREE.BoxGeometry(8,19,10), new THREE.MeshStandardMaterial({color:0x1D3557})); tw.position.set(x,9.5,0); g.add(tw); });
+        sc.add(g);
+      });
+
+      // Train
+      const tg = new THREE.Group();
+      const lm = new THREE.MeshStandardMaterial({color:0xEE6C4D}), cm = new THREE.MeshStandardMaterial({color:0x1D3557});
+      [16,0,-16].forEach((z,i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(5.5,5,14), i===0?lm:cm); b.position.set(0,3.8,z); tg.add(b); });
+      tg.rotation.y = Math.atan2(592-326, 936-108); sc.add(tg); M3D.train = tg;
+
+      // 7 Kiosks + 5G + Mist + Labels
+      M3D.groups.cov5g = new THREE.Group(); sc.add(M3D.groups.cov5g);
+      M3D.groups.heat = new THREE.Group(); sc.add(M3D.groups.heat);
+      M3D.groups.pins = new THREE.Group(); sc.add(M3D.groups.pins);
+      M3D.routeGrp = new THREE.Group(); sc.add(M3D.routeGrp);
+
+      const lr = document.getElementById('m-labels-3d');
+      const mistMat = new THREE.MeshBasicMaterial({color:0xBAE6FD,transparent:true,opacity:0.65});
+      KIOSKS.forEach((k,idx) => {
+        const kx=k.x-500, kz=k.y-500;
+        const dg = new THREE.CircleGeometry(112,36); dg.rotateX(-Math.PI/2);
+        const dm = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({color:0x2B9E9B,transparent:true,opacity:0.1,side:THREE.DoubleSide,depthWrite:false}));
+        dm.position.set(kx,0.8+idx*0.02,kz); M3D.groups.cov5g.add(dm);
+
+        const kg = new THREE.Group(); kg.position.set(kx,0.6,kz);
+        const tot = new THREE.Mesh(new THREE.BoxGeometry(5.5,12.5,4.2), new THREE.MeshStandardMaterial({color:0x1D3557})); tot.position.y=7; kg.add(tot);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(8.5,7,1.4,8), brMat); cap.position.y=14.2; kg.add(cap);
+        for (let m=0;m<5;m++) { const mp = new THREE.Mesh(new THREE.SphereGeometry(0.9,6,6), mistMat); mp.userData={kId:k.id,a:m*1.25,p:m*0.5+idx}; mp.visible=k.mist.includes('Đang bật'); kg.add(mp); M3D.mist.push(mp); }
+        sc.add(kg);
+
+        const el = document.createElement('button'); el.className = 'label-3d kiosk-lbl'; el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#2DD4BF]"></span>${k.id}`;
+        el.onclick = (e) => { e.stopPropagation(); showMobToast(`<strong>${k.id} – ${k.name}</strong><br/>Wi-Fi: ${k.wifi} · Nhiệt: ${k.temp}`); };
+        lr.appendChild(el); M3D.kLabels.push({ pos: new THREE.Vector3(kx,22,kz), el });
+      });
+
+      // Heat Domes
+      [[645,640,145,34],[680,760,110,28]].forEach(([x,y,r,h]) => {
+        const sg = new THREE.SphereGeometry(r,20,12,0,Math.PI*2,0,Math.PI/2);
+        const sm = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({color:0xEE6C4D,transparent:true,opacity:0.22,depthWrite:false,side:THREE.DoubleSide}));
+        sm.scale.set(1,h/r,1); sm.position.set(x-500,0.8,y-500); M3D.groups.heat.add(sm);
+      });
+
+      // 3D Tap for Pin Mode
+      let dp = {x:0,y:0};
+      ren.domElement.addEventListener('pointerdown', e => { dp = {x:e.clientX,y:e.clientY}; });
+      ren.domElement.addEventListener('pointerup', e => {
+        if (!mobPinMode || Math.hypot(e.clientX-dp.x, e.clientY-dp.y) > 8) return;
+        const rect = ren.domElement.getBoundingClientRect();
+        const ndc = new THREE.Vector2(((e.clientX-rect.left)/rect.width)*2-1, -((e.clientY-rect.top)/rect.height)*2+1);
+        M3D.ray.setFromCamera(ndc, cam);
+        const h = M3D.ray.intersectObject(M3D.ground);
+        if (h.length) openMobPinSheet(Math.max(20,Math.min(980,h[0].point.x+500)), Math.max(20,Math.min(980,h[0].point.z+500)));
+      });
+      document.getElementById('m-svg').addEventListener('click', e => {
+        if (!mobPinMode) return;
+        const svg = document.getElementById('m-svg'), pt = svg.createSVGPoint();
+        pt.x = e.clientX; pt.y = e.clientY;
+        const sp = pt.matrixTransform(svg.getScreenCTM().inverse());
+        openMobPinSheet(sp.x, sp.y);
+      });
+
+      window.addEventListener('resize', resizeM3D);
+      M3D.ready = true;
+      renderMobSvgAnd3DPins();
+      animM3D();
+    }
+
+    function resizeM3D() {
+      if (!M3D.ready) return;
+      const c = document.getElementById('m-canvas-3d');
+      if (c && c.clientWidth > 0 && c.clientHeight > 0) {
+        M3D.camera.aspect = c.clientWidth / c.clientHeight;
+        M3D.camera.updateProjectionMatrix();
+        M3D.renderer.setSize(c.clientWidth, c.clientHeight);
+      }
+    }
+
+    function animM3D() {
+      requestAnimationFrame(animM3D);
+      if (!M3D.ready || mobTab !== 'map' || mobMapMode !== '3d') return;
+      const t = performance.now() * 0.001;
+      if (M3D.camAnim) {
+        M3D.camAnim.t = Math.min(1, M3D.camAnim.t + 0.05);
+        const e = 1 - Math.pow(1 - M3D.camAnim.t, 3);
+        M3D.camera.position.lerpVectors(M3D.camAnim.sp, M3D.camAnim.ep, e);
+        M3D.controls.target.lerpVectors(M3D.camAnim.st, M3D.camAnim.et, e);
+        if (M3D.camAnim.t >= 1) M3D.camAnim = null;
+      }
+      M3D.mist.forEach(p => {
+        if (!p.visible) return;
+        const cyc = (t*0.9 + p.userData.p) % 1, r = 2 + cyc * 7;
+        p.position.set(Math.cos(p.userData.a)*r, 13.5 - cyc*8.5, Math.sin(p.userData.a)*r);
+      });
+      if (M3D.routeCurve && M3D.beads.length) {
+        M3D.beads.forEach(b => { b.userData.t = (b.userData.t + 0.0045) % 1; b.position.copy(M3D.routeCurve.getPointAt(b.userData.t)); });
+      }
+      M3D.controls.update();
+      M3D.renderer.render(M3D.scene, M3D.camera);
+      // Project 3D labels
+      const c = document.getElementById('m-canvas-3d'), w = c.clientWidth, h = c.clientHeight;
+      const proj = (v, el) => {
+        const p = v.clone().project(M3D.camera);
+        if (p.z > 1) { el.style.display = 'none'; return; }
+        const x = (p.x*0.5+0.5)*w, y = (-p.y*0.5+0.5)*h;
+        el.style.display = (x<-30||x>w+30||y<-30||y>h+30) ? 'none' : 'flex';
+        el.style.left = x.toFixed(1)+'px'; el.style.top = y.toFixed(1)+'px';
+      };
+      M3D.kLabels.forEach(i => proj(i.pos, i.el));
+      if (M3D.groups.pins.visible) M3D.pLabels.forEach(i => proj(i.pos, i.el));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      loadAccs();
+      const sO = document.getElementById('m-sel-o'), sD = document.getElementById('m-sel-d');
+      KIOSKS.forEach(k => { sO.innerHTML += `<option value="${k.id}">${k.id} – ${k.name}</option>`; sD.innerHTML += `<option value="${k.id}">${k.id} – ${k.name}</option>`; });
+      sO.value = 'K6'; sD.value = 'K7';
+
+      renderMobSvgBase();
+      initMob3D();
+      calcMobRoute(false);
+
+      // Train sync loop
+      let trP = 0;
+      setInterval(() => {
+        trP = (trP + 0.004) % 1;
+        const tx = 326 + (592-326)*trP, ty = 108 + (936-108)*trP;
+        document.getElementById('m-svg-train').setAttribute('transform', `translate(${tx.toFixed(1)},${ty.toFixed(1)}) rotate(72)`);
+        if (M3D.train) M3D.train.position.set(tx-500, 0.9, ty-500);
+      }, 60);
+
+      // Restore tab session on F5, else show Login Portal
+      try {
+        const sr = sessionStorage.getItem(SESSION_KEY);
+        if (sr) {
+          const s = JSON.parse(sr);
+          const acc = accounts.find(a => a.username.toLowerCase() === String(s.username||'').toLowerCase() && a.status !== 'locked');
+          if (acc) applyMobUser(acc);
+        }
+      } catch (e) {}
+
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./meso-sw.js').catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>

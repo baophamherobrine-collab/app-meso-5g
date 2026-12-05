@@ -1,0 +1,19 @@
+{
+  "name": "MESO CONNECT 5G — Đà Nẵng Smart City",
+  "short_name": "MESO 5G",
+  "description": "Ứng dụng di động Bản đồ 3D/2D, Dẫn đường thông minh, Tra cứu Kiosk 5G & Đồng kiến tạo Đô thị Đà Nẵng.",
+  "start_url": "./APP%20Smart%20City%20Mobile.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1D3557",
+  "theme_color": "#1D3557",
+  "icons": [
+    {
+      "src": "./meso-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
